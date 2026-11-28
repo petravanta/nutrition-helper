@@ -759,7 +759,7 @@ function normalize(j){
   if(hm(s.settings.water.end)<=hm(s.settings.water.start)){s.settings.water.start='07:00'; s.settings.water.end='22:00'}
   // Sites that came later: lists picked by hand get each once, so it shows up without hunting for it
   const added=new Set(s.settings.sitesAdded||(s.settings.torsoAdded?['torso']:[])); delete s.settings.torsoAdded;
-  for(const k of ['torso','inseam','knuckles','foot','armlen','sleeve']) if(!added.has(k)){if(Array.isArray(s.settings.measureSites)&&!s.settings.measureSites.includes(k)) s.settings.measureSites.push(k); added.add(k)}
+  for(const k of ['torso','inseam','knuckles','foot','armlen','sleeve','shoulderw','neckwaist','waistankle','kneeL','kneeR']) if(!added.has(k)){if(Array.isArray(s.settings.measureSites)&&!s.settings.measureSites.includes(k)) s.settings.measureSites.push(k); added.add(k)}
   s.settings.sitesAdded=[...added];
   const mh=s.settings.mealHints||{}; s.settings.mealHints={off:Array.isArray(mh.off)?mh.off:[],shown:Array.isArray(mh.shown)?mh.shown:[]};
   for(const k of [...LISTS,'deleted']) if(Array.isArray(j[k])) s[k]=j[k].filter(Boolean);
@@ -859,10 +859,10 @@ const weighinOn=day=>state.weighins.find(w=>w.date===day);
 /* ---------------- Body measurements ---------------- */
 // A measurement check-in: {id, date, v:{site: cm}} holding only the sites measured that day. Sites left alone
 // carry forward from their last check-in, so slow movers (neck, calves) don't need re-measuring every time.
-const SITES=[['forehead','Forehead'],['neck','Neck'],['shoulders','Shoulders'],['torso','Torso height'],['inseam','Inseam'],['chest','Chest'],['underbust','Underbust'],['armL','Left bicep'],['armR','Right bicep'],['forearmL','Left forearm'],['forearmR','Right forearm'],
-  ['wristL','Left wrist'],['wristR','Right wrist'],['knuckles','Around knuckles'],['foot','Foot length'],['armlen','Arm length'],['sleeve','Sleeve length'],['waist','Waist'],['abdomen','Abdomen (navel)'],['hips','Hips'],['thighL','Left thigh'],['thighR','Right thigh'],['calfL','Left calf'],['calfR','Right calf'],
+const SITES=[['forehead','Forehead'],['neck','Neck'],['shoulders','Shoulders'],['shoulderw','Shoulder width'],['torso','Torso height'],['neckwaist','Neck to waist'],['inseam','Inseam'],['waistankle','Waist to ankle'],['chest','Chest'],['underbust','Underbust'],['armL','Left bicep'],['armR','Right bicep'],['forearmL','Left forearm'],['forearmR','Right forearm'],
+  ['wristL','Left wrist'],['wristR','Right wrist'],['knuckles','Around knuckles'],['foot','Foot length'],['armlen','Arm length'],['sleeve','Sleeve length'],['waist','Waist'],['abdomen','Abdomen (navel)'],['hips','Hips'],['thighL','Left thigh'],['thighR','Right thigh'],['kneeL','Left knee'],['kneeR','Right knee'],['calfL','Left calf'],['calfR','Right calf'],
   ['ankleL','Left ankle'],['ankleR','Right ankle']];
-const DEFAULT_SITES=['neck','torso','inseam','knuckles','foot','armlen','sleeve','chest','armL','armR','waist','hips','thighL','thighR','calfL','calfR'];
+const DEFAULT_SITES=['neck','shoulderw','torso','neckwaist','inseam','waistankle','knuckles','foot','armlen','sleeve','chest','armL','armR','waist','hips','thighL','thighR','kneeL','kneeR','calfL','calfR'];
 // Underbust is offered when the profile isn't set to male, and shown by default when it's female
 const siteOffered=k=>k!=='underbust'||state.settings.profile.sex!=='male';
 const defaultSites=()=>state.settings.profile.sex==='female'?[...DEFAULT_SITES,'underbust']:DEFAULT_SITES;
@@ -2473,11 +2473,13 @@ const bodyShape=()=>BODY_SHAPES[state.settings.profile.sex]||BODY_SHAPES[''];
 // Knuckles (one hand), foot length (one foot, heel to toe), arm length (shoulder tip to wrist bone) and sleeve length
 // (base of the neck, over the shoulder, down to the wrist) are kept with the slow midline sites (far-right column)
 // and anchored on the hand, foot or arm nearest that column: arm length at the elbow, sleeve where it leaves the neck.
-const BODY_MID_Y={forehead:30,neck:78,sleeve:86,shoulders:96,chest:122,torso:160,underbust:142,waist:180,abdomen:200,hips:232,armlen:190,knuckles:278,inseam:350,foot:452};
-function bodyMid(k){const b=bodyShape(), hw={forehead:21,neck:11,torso:0,inseam:0,knuckles:b.sh+22,foot:b.leg+4,armlen:b.sh+14,sleeve:16,shoulders:b.sh+1,chest:b.ch,underbust:b.ch-5,waist:b.wa-1,abdomen:b.wa+3,hips:b.hi-1}[k]; return [BODY_MID_Y[k],hw]}
+// Tailoring lengths sit there too: shoulder width (shoulder bone to shoulder bone, straight across), neck to waist (base of
+// the neck down the front to the waistline) and waist to ankle (waistline down the outside of the leg to the ankle bone).
+const BODY_MID_Y={forehead:30,neck:78,sleeve:86,shoulderw:92,shoulders:96,neckwaist:135,waistankle:300,chest:122,torso:160,underbust:142,waist:180,abdomen:200,hips:232,armlen:190,knuckles:278,inseam:350,foot:452};
+function bodyMid(k){const b=bodyShape(), hw={forehead:21,neck:11,torso:0,inseam:0,knuckles:b.sh+22,foot:b.leg+4,shoulderw:b.sh-4,neckwaist:9,waistankle:b.leg+20,armlen:b.sh+14,sleeve:16,shoulders:b.sh+1,chest:b.ch,underbust:b.ch-5,waist:b.wa-1,abdomen:b.wa+3,hips:b.hi-1}[k]; return [BODY_MID_Y[k],hw]}
 function bodyAnchor(k){
   if(BODY_MID_Y[k]) return null;
-  const b=bodyShape(), side={arm:[100+b.sh+10,140],forearm:[100+b.sh+20,222],wrist:[100+b.sh+23,262],thigh:[100+b.leg+4,290],calf:[100+b.leg,385],ankle:[100+b.leg-2,438]}[k.slice(0,-1)];
+  const b=bodyShape(), side={arm:[100+b.sh+10,140],forearm:[100+b.sh+20,222],wrist:[100+b.sh+23,262],thigh:[100+b.leg+4,290],knee:[100+b.leg+2,340],calf:[100+b.leg,385],ankle:[100+b.leg-2,438]}[k.slice(0,-1)];
   return k.slice(-1)==='L'?side:[200-side[0],side[1]];
 }
 function bodySvg(){
@@ -2496,6 +2498,9 @@ function bodySvg(){
     <ellipse cx="100" cy="38" rx="22" ry="28" fill="var(--sunk)" stroke="var(--line)" stroke-width="3"/>
     ${draw('fl',0)}<path d="${torso}" fill="var(--sunk)"/><rect x="92.5" y="70" width="15" height="24" fill="var(--sunk)"/>${bust}
     ${trackedSites().includes('torso')?'<path class="tape" d="M100,90V250M94,90H106M94,250H106"/>':''}
+    ${trackedSites().includes('shoulderw')?`<path class="tape" d="M${L(sh-4)},92H${R(sh-4)}M${L(sh-4)},88V96M${R(sh-4)},88V96"/>`:''}
+    ${trackedSites().includes('neckwaist')?`<path class="tape" d="M${R(9)},90V180M${R(9)},90H${R(15)}M${R(9)},180H${R(15)}"/>`:''}
+    ${trackedSites().includes('waistankle')?`<path class="tape" d="M${R(w+4)},180Q${R(w+4)},206 ${R(h+3)},236Q${R(h+3)},264 ${R(b.leg+20)},300L${R(b.leg+13)},438M${R(w)},180H${R(w+8)}M${R(b.leg+9)},438H${R(b.leg+17)}"/>`:''}
     ${trackedSites().includes('inseam')?'<path class="tape" d="M100,256V462M94,256H106M94,462H106"/>':''}
     ${trackedSites().includes('armlen')?`<path class="tape" d="M${R(sh-4)},96L${R(sh+8)},142L${R(sh+14)},190L${R(sh+20)},262M${R(sh-9)},94H${R(sh+1)}M${R(sh+15)},262H${R(sh+25)}"/>`:''}
     ${trackedSites().includes('sleeve')?(o=>`<path class="tape" d="M${R(10)},84L${R(sh-8)},88Q${R(sh+o-4)},90 ${R(sh+o-2)},104L${R(sh+8+o)},142L${R(sh+14+o-2)},190L${R(sh+20+o-4)},262M${R(sh+15+o-4)},262H${R(sh+25+o-4)}"/>`)(b.arm/2+5):''}
