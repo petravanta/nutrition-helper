@@ -509,7 +509,9 @@ button.nm:hover{text-decoration:underline;text-decoration-color:var(--accent)}
 .chart .ln.c-a{stroke:var(--c-a)} .chart .ln.c-b{stroke:var(--c-b)} .chart .ln.c-ink{stroke:var(--ink);stroke-width:1.5}
 .chart .ln.dash{stroke-dasharray:6 4} .chart .ln.step{stroke-dasharray:3 3}
 .chart .cross{stroke:var(--muted);stroke-width:1}
-.chart .hit{fill:transparent;outline:none}
+.chart .hit{fill:transparent;outline:none;touch-action:pan-y;cursor:crosshair}
+.chart .sel{fill:var(--accent);fill-opacity:.16;stroke:var(--accent);stroke-opacity:.5;pointer-events:none}
+.chart.dragging{user-select:none;-webkit-user-select:none}
 .chart .hit:focus-visible{stroke:var(--accent);stroke-width:2}
 .tip{position:absolute;top:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.12);min-width:140px;z-index:5}
 .tip-h{color:var(--muted);margin-bottom:4px}
@@ -3105,7 +3107,7 @@ function drawChart(el){
     }
   }
   g+=`<line class="cross" id="x-${spec.id}" x1="0" x2="0" y1="${pt}" y2="${H-pb}" visibility="hidden"/>`;
-  el.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(spec.title)} chart. The data table below lists the values.">${g}<rect class="hit" x="${pl}" y="${pt}" width="${W-pl-pr}" height="${H-pt-pb}" tabindex="0"/></svg><div class="tip" hidden></div>`;
+  el.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(spec.title)} chart. The data table below lists the values.">${g}<rect class="sel" x="0" y="${pt}" width="0" height="${H-pt-pb}" visibility="hidden"/><rect class="hit" x="${pl}" y="${pt}" width="${W-pl-pr}" height="${H-pt-pb}" tabindex="0"/></svg><div class="tip" hidden></div>`;
   el._geo={pl,bw,n,x,W};
 }
 function drawCharts(){document.querySelectorAll('[data-chart]').forEach(drawChart)}
@@ -3128,6 +3130,30 @@ function chartHover(el,clientX){
   tip.hidden=false;
   const tw=tip.offsetWidth; tip.style.left=Math.max(0,Math.min(geo.W-tw,cx+12>geo.W-tw?cx-tw-12:cx+12))+'px';
 }
+// Drag across a chart to zoom Trends to those dates: a shaded band follows the pointer, letting go sets Dates to that span.
+// Touch drags sideways (vertical swipes still scroll the page). Back returns to the range you zoomed from.
+let chartDrag=null, zoomBack=null;
+const slotAt=(el,clientX)=>{const g=el._geo, box=el.getBoundingClientRect(); return Math.max(0,Math.min(g.n-1,Math.floor((clientX-box.left-g.pl)/g.bw)))};
+function dragShow(){const {el,a,b}=chartDrag, g=el._geo, r=el.querySelector('.sel'), lo=Math.min(a,b), hi=Math.max(a,b);
+  r.setAttribute('x',g.pl+lo*g.bw); r.setAttribute('width',(hi-lo+1)*g.bw); r.setAttribute('visibility',hi>lo?'visible':'hidden')}
+document.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.target.matches||!e.target.matches('.chart .hit')) return;
+  const el=e.target.closest('[data-chart]'); if(!el._geo||el._geo.n<2) return;
+  const i=slotAt(el,e.clientX); chartDrag={el,a:i,b:i,id:e.pointerId,x0:e.clientX};
+  try{e.target.setPointerCapture(e.pointerId)}catch(_){}});
+document.addEventListener('pointermove',e=>{if(!chartDrag||e.pointerId!==chartDrag.id) return;
+  if(Math.abs(e.clientX-chartDrag.x0)>4) chartDrag.el.classList.add('dragging');
+  chartDrag.b=slotAt(chartDrag.el,e.clientX); dragShow()});
+function dragEnd(e,cancel){if(!chartDrag||e.pointerId!==chartDrag.id) return;
+  const {el,a,b}=chartDrag, rows=CHARTS[el.dataset.chart].rows, lo=Math.min(a,b), hi=Math.max(a,b); chartDrag=null;
+  el.classList.remove('dragging'); const r=el.querySelector('.sel'); if(r) r.setAttribute('visibility','hidden');
+  if(cancel||hi===lo) return;
+  if(range!=='custom'||!zoomBack) zoomBack={range,dates:{...rangeDates}};
+  range='custom'; rangeDates={from:rows[lo].date,to:rows[hi].end||rows[hi].date};
+  try{sessionStorage.setItem('nh.range',range); sessionStorage.setItem('nh.rangeDates',JSON.stringify(rangeDates))}catch(_){}
+  render()}
+document.addEventListener('pointerup',e=>dragEnd(e,false));
+document.addEventListener('pointercancel',e=>dragEnd(e,true));
 function chartLeave(el){const l=el.querySelector('.cross'), t=el.querySelector('.tip'); if(l) l.setAttribute('visibility','hidden'); if(t) t.hidden=true}
 document.addEventListener('pointermove',e=>{const el=e.target.closest&&e.target.closest('[data-chart]'); document.querySelectorAll('[data-chart]').forEach(c=>{if(c!==el) chartLeave(c)}); if(el) chartHover(el,e.clientX)});
 document.addEventListener('pointerleave',e=>{if(e.target.matches&&e.target.matches('.hit')) chartLeave(e.target.closest('[data-chart]'))},true);
@@ -3206,7 +3232,8 @@ function viewTrends(){
       <div class="seg" role="group" aria-label="Time range">${RANGES.map(([k,l])=>`<button data-range="${k}" aria-pressed="${range===k}">${l}</button>`).join('')}</div></div>
     ${range==='custom'?`<div class="row range-dates"><label class="small muted">From <input type="date" id="rangeFrom" value="${esc(rangeDates.from)}" max="${todayKey()}"></label>
       <label class="small muted">To <input type="date" id="rangeTo" value="${esc(rangeDates.to)}" max="${todayKey()}"></label>
-      <span class="small muted">Leave either empty for the first record or today.</span></div>`:''}
+      ${zoomBack?`<button class="btn" type="button" data-act="zoomBack">↺ Back to ${esc(zoomBack.range==='custom'?'previous dates':RANGES.find(r=>r[0]===zoomBack.range)[1])}</button>`
+        :'<span class="small muted">Leave either empty for the first record or today.</span>'}</div>`:''}
     ${rows.length?`${weekly?'<p class="small muted">Long ranges show weekly averages.</p>':''}
     ${mk('weight',`Weight${rows.some(r=>r.bfTrend!=null)?' & body fat':''}`,wUnit(),1,[{k:'scale',name:'Scale',mark:'dots',color:'faint',conv:wconv},{k:'trend',name:'Trend',mark:'line',color:'a',conv:wconv},
       ...(state.settings.goal?[{k:'goal',name:'Goal path',mark:'dash',color:'b',conv:wconv}]:[]),
@@ -4288,7 +4315,9 @@ document.addEventListener('click',async e=>{
   if(d.act==='clearGoal'){state.settings.goal=null; touchSettings(); toast('Goal cleared. Your targets stay as they are.'); render(); return}
   if(d.act==='applyCheckin'||d.act==='checkinNow'){const p=proposal(); if(!p){toast('Not enough data to recalibrate yet.');return} applyProposal(p); toast(`Budget updated: ${fmt(p.targets.kcal)} kcal a day`); render(); return}
   if(d.act==='snooze'){lsSet('nh.snooze',todayKey()); render(); return}
-  if(d.range){range=d.range; try{sessionStorage.setItem('nh.range',range)}catch(_){}; render(); return}
+  if(d.act==='zoomBack'&&zoomBack){range=zoomBack.range; rangeDates=zoomBack.dates; zoomBack=null;
+    try{sessionStorage.setItem('nh.range',range); sessionStorage.setItem('nh.rangeDates',JSON.stringify(rangeDates))}catch(_){} render(); return}
+  if(d.range){zoomBack=null; range=d.range; try{sessionStorage.setItem('nh.range',range)}catch(_){}; render(); return}
   if(d.act==='quick'){openSheet({type:'quick'});return}
   if(d.act==='newFood'){const log=adder; openSheet({type:'editFood',food:{name:log?search.q.trim():'',brand:log&&search.brand?search.brandName:''},then:log?'log':null});return}
   if(d.act==='editThisFood'){openSheet({type:'editFood',food:sheet.food,then:'log',entryId:sheet.entryId});return}
@@ -4329,6 +4358,24 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key!=='Escape') return; if(sheet) closeSheet(); else if(adder) closeAdder()});
 document.addEventListener('click',e=>{if(e.target.id==='scanVideo') scanFocusAt(e)});
+// Typing into a date box fires change after every digit (year "2" is 0002-…), and the
+// handlers below re-render, which throws focus out mid-year. While the person is typing,
+// hold the change back until Enter or leaving the box; picker taps still apply at once.
+// A year that never got finished goes back to the last good date instead of 0202.
+const dateOk=v=>/^\d{4}-\d\d-\d\d$/.test(v)&&+v.slice(0,4)>=1900;
+function commitDate(t){t._dateTyping=false; if(!t._datePending) return; t._datePending=false;
+  if(!dateOk(t.value)){if(t.value===(t._dateGood||'')) return; t.value=t._dateGood||t.defaultValue; if(!t.value) return}
+  if(t.value===t._dateGood) return; t._dateGood=t.value; t.dispatchEvent(new Event('change',{bubbles:true}))}
+document.addEventListener('focusin',e=>{const t=e.target; if(t instanceof HTMLInputElement&&t.type==='date'){t._dateGood=t.value; t._dateTyping=t._datePending=false}});
+document.addEventListener('keydown',e=>{const t=e.target; if(!(t instanceof HTMLInputElement)||t.type!=='date') return;
+  if(e.key==='Enter'){if(t._datePending){e.preventDefault(); commitDate(t)} return}
+  if(e.key!=='Tab'&&e.key!=='Escape') t._dateTyping=true},true);
+document.addEventListener('pointerdown',e=>{const t=e.target; if(t instanceof HTMLInputElement&&t.type==='date') t._dateTyping=false},true);
+document.addEventListener('focusout',e=>{const t=e.target; if(t instanceof HTMLInputElement&&t.type==='date'){t._dateTyping=false; commitDate(t)}});
+document.addEventListener('change',e=>{const t=e.target; if(!(t instanceof HTMLInputElement)||t.type!=='date') return;
+  if(t._dateTyping){e.stopImmediatePropagation(); t._datePending=true; return}
+  if(t.value&&!dateOk(t.value)){e.stopImmediatePropagation(); t.value=t._dateGood||t.defaultValue; return}
+  t._dateGood=t.value},true);
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='splitOn'){showSplit(readSplit()); return}
