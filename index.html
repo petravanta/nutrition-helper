@@ -4390,6 +4390,24 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key!=='Escape') return; if(sheet) closeSheet(); else if(adder) closeAdder()});
 document.addEventListener('click',e=>{if(e.target.id==='scanVideo') scanFocusAt(e)});
+// Typing into a date box fires change after every digit (year "2" is 0002-…), and the
+// handlers below re-render, which throws focus out mid-year. While the person is typing,
+// hold the change back until Enter or leaving the box; picker taps still apply at once.
+// A year that never got finished goes back to the last good date instead of 0202.
+const dateOk=v=>/^\d{4}-\d\d-\d\d$/.test(v)&&+v.slice(0,4)>=1900;
+function commitDate(t){t._dateTyping=false; if(!t._datePending) return; t._datePending=false;
+  if(!dateOk(t.value)){if(t.value===(t._dateGood||'')) return; t.value=t._dateGood||t.defaultValue; if(!t.value) return}
+  if(t.value===t._dateGood) return; t._dateGood=t.value; t.dispatchEvent(new Event('change',{bubbles:true}))}
+document.addEventListener('focusin',e=>{const t=e.target; if(t instanceof HTMLInputElement&&t.type==='date'){t._dateGood=t.value; t._dateTyping=t._datePending=false}});
+document.addEventListener('keydown',e=>{const t=e.target; if(!(t instanceof HTMLInputElement)||t.type!=='date') return;
+  if(e.key==='Enter'){if(t._datePending){e.preventDefault(); commitDate(t)} return}
+  if(e.key!=='Tab'&&e.key!=='Escape') t._dateTyping=true},true);
+document.addEventListener('pointerdown',e=>{const t=e.target; if(t instanceof HTMLInputElement&&t.type==='date') t._dateTyping=false},true);
+document.addEventListener('focusout',e=>{const t=e.target; if(t instanceof HTMLInputElement&&t.type==='date'){t._dateTyping=false; commitDate(t)}});
+document.addEventListener('change',e=>{const t=e.target; if(!(t instanceof HTMLInputElement)||t.type!=='date') return;
+  if(t._dateTyping){e.stopImmediatePropagation(); t._datePending=true; return}
+  if(t.value&&!dateOk(t.value)){e.stopImmediatePropagation(); t.value=t._dateGood||t.defaultValue; return}
+  t._dateGood=t.value},true);
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='splitOn'){showSplit(readSplit()); return}
