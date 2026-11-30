@@ -509,9 +509,11 @@ button.nm:hover{text-decoration:underline;text-decoration-color:var(--accent)}
 .chart .ln.c-a{stroke:var(--c-a)} .chart .ln.c-b{stroke:var(--c-b)} .chart .ln.c-ink{stroke:var(--ink);stroke-width:1.5}
 .chart .ln.dash{stroke-dasharray:6 4} .chart .ln.step{stroke-dasharray:3 3}
 .chart .cross{stroke:var(--muted);stroke-width:1}
-.chart .hit{fill:transparent;outline:none;touch-action:pan-y;cursor:crosshair}
-.chart .sel{fill:var(--accent);fill-opacity:.16;stroke:var(--accent);stroke-opacity:.5;pointer-events:none}
-.chart.dragging{user-select:none;-webkit-user-select:none}
+.chart svg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.chart .hit{cursor:crosshair}
+.chart .sel{fill:var(--accent);fill-opacity:.14;stroke:var(--accent);stroke-width:1;stroke-opacity:.6}
+.chart .sel-l{fill:var(--ink);font-family:var(--f-mono);font-size:11px;font-weight:600}
+.chart .hit{fill:transparent;outline:none}
 .chart .hit:focus-visible{stroke:var(--accent);stroke-width:2}
 .tip{position:absolute;top:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.12);min-width:140px;z-index:5}
 .tip-h{color:var(--muted);margin-bottom:4px}
@@ -2978,6 +2980,14 @@ const RANGES=[['1m','1M',30],['3m','3M',91],['6m','6M',182],['1y','1Y',365],['al
 let range=(()=>{try{return sessionStorage.getItem('nh.range')||'3m'}catch(_){return '3m'}})();
 // Dates: a from and to day of your own; an empty end runs from the first record or to today
 let rangeDates=(()=>{try{return JSON.parse(sessionStorage.getItem('nh.rangeDates'))||{from:'',to:''}}catch(_){return {from:'',to:''}}})();
+// Dragging across a chart zooms to those dates (range 'custom'); zoomPrev remembers where you were so Back returns there
+let zoomPrev=(()=>{try{return JSON.parse(sessionStorage.getItem('nh.zoomPrev'))}catch(_){return null}})();
+function saveRange(){try{sessionStorage.setItem('nh.range',range); sessionStorage.setItem('nh.rangeDates',JSON.stringify(rangeDates)); sessionStorage.setItem('nh.zoomPrev',JSON.stringify(zoomPrev))}catch(_){}}
+function zoomTo(from,to){
+  if(!zoomPrev) zoomPrev={range,dates:{...rangeDates}};
+  range='custom'; rangeDates={from,to}; saveRange(); render();
+}
+function zoomBack(){if(!zoomPrev) return; range=zoomPrev.range; rangeDates=zoomPrev.dates||{from:'',to:''}; zoomPrev=null; saveRange(); render()}
 function rangeSpan(first){
   const t=todayKey();
   if(range==='custom'){let a=rangeDates.from||first, b=rangeDates.to||t; if(a>b) [a,b]=[b,a]; return {from:a,to:b}}
@@ -3107,7 +3117,7 @@ function drawChart(el){
     }
   }
   g+=`<line class="cross" id="x-${spec.id}" x1="0" x2="0" y1="${pt}" y2="${H-pb}" visibility="hidden"/>`;
-  el.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(spec.title)} chart. The data table below lists the values.">${g}<rect class="sel" x="0" y="${pt}" width="0" height="${H-pt-pb}" visibility="hidden"/><rect class="hit" x="${pl}" y="${pt}" width="${W-pl-pr}" height="${H-pt-pb}" tabindex="0"/></svg><div class="tip" hidden></div>`;
+  el.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(spec.title)} chart. The data table below lists the values.">${g}<rect class="hit" x="${pl}" y="${pt}" width="${W-pl-pr}" height="${H-pt-pb}" tabindex="0"/></svg><div class="tip" hidden></div>`;
   el._geo={pl,bw,n,x,W};
 }
 function drawCharts(){document.querySelectorAll('[data-chart]').forEach(drawChart)}
@@ -3130,30 +3140,6 @@ function chartHover(el,clientX){
   tip.hidden=false;
   const tw=tip.offsetWidth; tip.style.left=Math.max(0,Math.min(geo.W-tw,cx+12>geo.W-tw?cx-tw-12:cx+12))+'px';
 }
-// Drag across a chart to zoom Trends to those dates: a shaded band follows the pointer, letting go sets Dates to that span.
-// Touch drags sideways (vertical swipes still scroll the page). Back returns to the range you zoomed from.
-let chartDrag=null, zoomBack=null;
-const slotAt=(el,clientX)=>{const g=el._geo, box=el.getBoundingClientRect(); return Math.max(0,Math.min(g.n-1,Math.floor((clientX-box.left-g.pl)/g.bw)))};
-function dragShow(){const {el,a,b}=chartDrag, g=el._geo, r=el.querySelector('.sel'), lo=Math.min(a,b), hi=Math.max(a,b);
-  r.setAttribute('x',g.pl+lo*g.bw); r.setAttribute('width',(hi-lo+1)*g.bw); r.setAttribute('visibility',hi>lo?'visible':'hidden')}
-document.addEventListener('pointerdown',e=>{
-  if(e.button!==0||!e.target.matches||!e.target.matches('.chart .hit')) return;
-  const el=e.target.closest('[data-chart]'); if(!el._geo||el._geo.n<2) return;
-  const i=slotAt(el,e.clientX); chartDrag={el,a:i,b:i,id:e.pointerId,x0:e.clientX};
-  try{e.target.setPointerCapture(e.pointerId)}catch(_){}});
-document.addEventListener('pointermove',e=>{if(!chartDrag||e.pointerId!==chartDrag.id) return;
-  if(Math.abs(e.clientX-chartDrag.x0)>4) chartDrag.el.classList.add('dragging');
-  chartDrag.b=slotAt(chartDrag.el,e.clientX); dragShow()});
-function dragEnd(e,cancel){if(!chartDrag||e.pointerId!==chartDrag.id) return;
-  const {el,a,b}=chartDrag, rows=CHARTS[el.dataset.chart].rows, lo=Math.min(a,b), hi=Math.max(a,b); chartDrag=null;
-  el.classList.remove('dragging'); const r=el.querySelector('.sel'); if(r) r.setAttribute('visibility','hidden');
-  if(cancel||hi===lo) return;
-  if(range!=='custom'||!zoomBack) zoomBack={range,dates:{...rangeDates}};
-  range='custom'; rangeDates={from:rows[lo].date,to:rows[hi].end||rows[hi].date};
-  try{sessionStorage.setItem('nh.range',range); sessionStorage.setItem('nh.rangeDates',JSON.stringify(rangeDates))}catch(_){}
-  render()}
-document.addEventListener('pointerup',e=>dragEnd(e,false));
-document.addEventListener('pointercancel',e=>dragEnd(e,true));
 function chartLeave(el){const l=el.querySelector('.cross'), t=el.querySelector('.tip'); if(l) l.setAttribute('visibility','hidden'); if(t) t.hidden=true}
 document.addEventListener('pointermove',e=>{const el=e.target.closest&&e.target.closest('[data-chart]'); document.querySelectorAll('[data-chart]').forEach(c=>{if(c!==el) chartLeave(c)}); if(el) chartHover(el,e.clientX)});
 document.addEventListener('pointerleave',e=>{if(e.target.matches&&e.target.matches('.hit')) chartLeave(e.target.closest('[data-chart]'))},true);
@@ -3163,6 +3149,54 @@ document.addEventListener('keydown',e=>{
   el._i=Math.max(0,Math.min(g.n-1,(el._i??g.n-1)+(e.key==='ArrowRight'?1:-1)));
   chartHover(el,el.getBoundingClientRect().left+g.x(el._i));
 });
+// Drag to zoom: a mouse drags straight away; a finger holds still for a moment first, so a swipe still scrolls the page
+let zoomDrag=null;
+const ZOOM_HOLD=350;
+function zoomIdx(el,clientX){const g=el._geo, box=el.getBoundingClientRect(); return Math.max(0,Math.min(g.n-1,Math.floor((clientX-box.left-g.pl)/g.bw)))}
+function zoomDates(spec,a,b){
+  const [i,j]=a<b?[a,b]:[b,a], r=spec.rows[j], t=todayKey();
+  let end=r.end||(spec.weekly?addDays(r.date,6):r.date); if(end>t) end=t;
+  return {from:spec.rows[i].date,to:end};
+}
+function zoomPaint(){
+  const z=zoomDrag; if(!z||!z.on) return;
+  const el=z.el, g=el._geo, svg=el.querySelector('svg'), hit=svg&&svg.querySelector('.hit'); if(!hit) return;
+  let r=svg.querySelector('.sel'), l=svg.querySelector('.sel-l');
+  if(!r){r=document.createElementNS('http://www.w3.org/2000/svg','rect'); r.setAttribute('class','sel'); r.setAttribute('y',hit.getAttribute('y')); r.setAttribute('height',hit.getAttribute('height')); svg.insertBefore(r,hit)}
+  if(!l){l=document.createElementNS('http://www.w3.org/2000/svg','text'); l.setAttribute('class','sel-l'); l.setAttribute('text-anchor','middle'); l.setAttribute('y',+hit.getAttribute('y')+14); svg.insertBefore(l,hit)}
+  const i=Math.min(z.a,z.b), j=Math.max(z.a,z.b), x0=g.x(i)-g.bw/2, w=(j-i+1)*g.bw;
+  r.setAttribute('x',x0); r.setAttribute('width',w);
+  const {from,to}=zoomDates(CHARTS[el.dataset.chart],z.a,z.b);
+  l.textContent=j>i?`${shortDate(from)} – ${shortDate(to)}`:''; l.setAttribute('x',Math.max(60,Math.min(g.W-60,x0+w/2)));
+  chartLeave(el);
+}
+function zoomClear(){if(zoomDrag){clearTimeout(zoomDrag.timer); const s=zoomDrag.el.querySelector('svg'); s&&s.querySelectorAll('.sel,.sel-l').forEach(n=>n.remove())} zoomDrag=null}
+function zoomMove(clientX){const z=zoomDrag; if(!z||!z.on) return; z.b=zoomIdx(z.el,clientX); zoomPaint()}
+function zoomEnd(){
+  const z=zoomDrag; if(!z) return; const go=z.on&&z.a!==z.b, spec=CHARTS[z.el.dataset.chart];
+  zoomClear(); if(go&&spec){const {from,to}=zoomDates(spec,z.a,z.b); zoomTo(from,to)}
+}
+document.addEventListener('pointerdown',e=>{
+  if(!e.target.matches||!e.target.matches('.chart .hit')||(e.pointerType==='mouse'&&e.button!==0)) return;
+  const el=e.target.closest('[data-chart]'); if(!el||!el._geo||el._geo.n<2) return;
+  zoomClear();
+  const a=zoomIdx(el,e.clientX);
+  zoomDrag={el,id:e.pointerId,a,b:a,x:e.clientX,y:e.clientY,on:false,touch:e.pointerType!=='mouse'};
+  if(e.pointerType==='mouse'){e.preventDefault(); zoomDrag.on=true; try{e.target.setPointerCapture(e.pointerId)}catch(_){}}
+  else zoomDrag.timer=setTimeout(()=>{if(zoomDrag&&zoomDrag.id===e.pointerId){zoomDrag.on=true; zoomPaint(); if(navigator.vibrate) try{navigator.vibrate(10)}catch(_){}}},ZOOM_HOLD);
+});
+document.addEventListener('pointermove',e=>{
+  const z=zoomDrag; if(!z||z.id!==e.pointerId) return;
+  if(!z.on){if(Math.hypot(e.clientX-z.x,e.clientY-z.y)>8) zoomClear(); return}   // moved before the hold: it's a scroll
+  zoomMove(e.clientX);
+});
+// While a finger is selecting, keep the page from scrolling, and follow it even if the browser stops sending pointer moves
+document.addEventListener('touchmove',e=>{if(zoomDrag&&zoomDrag.on&&zoomDrag.touch){e.preventDefault(); if(e.touches[0]) zoomMove(e.touches[0].clientX)}},{passive:false});
+document.addEventListener('touchend',()=>{if(zoomDrag&&zoomDrag.touch) zoomEnd()});
+document.addEventListener('contextmenu',e=>{if(zoomDrag&&zoomDrag.on) e.preventDefault()});
+document.addEventListener('pointerup',e=>{if(zoomDrag&&zoomDrag.id===e.pointerId) zoomEnd()});
+document.addEventListener('pointercancel',e=>{if(zoomDrag&&zoomDrag.id===e.pointerId&&!(zoomDrag.on&&zoomDrag.touch)) zoomClear()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&zoomDrag) zoomClear()});
 let resizeT=null; window.addEventListener('resize',()=>{clearTimeout(resizeT); resizeT=setTimeout(drawCharts,150)});
 
 // One row per day across the range (per week when long): the carried value, and the reading on days it was measured
@@ -3232,9 +3266,8 @@ function viewTrends(){
       <div class="seg" role="group" aria-label="Time range">${RANGES.map(([k,l])=>`<button data-range="${k}" aria-pressed="${range===k}">${l}</button>`).join('')}</div></div>
     ${range==='custom'?`<div class="row range-dates"><label class="small muted">From <input type="date" id="rangeFrom" value="${esc(rangeDates.from)}" max="${todayKey()}"></label>
       <label class="small muted">To <input type="date" id="rangeTo" value="${esc(rangeDates.to)}" max="${todayKey()}"></label>
-      ${zoomBack?`<button class="btn" type="button" data-act="zoomBack">↺ Back to ${esc(zoomBack.range==='custom'?'previous dates':RANGES.find(r=>r[0]===zoomBack.range)[1])}</button>`
-        :'<span class="small muted">Leave either empty for the first record or today.</span>'}</div>`:''}
-    ${rows.length?`${weekly?'<p class="small muted">Long ranges show weekly averages.</p>':''}
+      ${zoomPrev?`<button class="btn sm" data-act="zoomBack">↺ Back to ${esc((RANGES.find(r=>r[0]===zoomPrev.range)||[,'all'])[1])}</button>`:'<span class="small muted">Leave either empty for the first record or today.</span>'}</div>`:''}
+    ${rows.length?`<p class="small muted">${weekly?'Long ranges show weekly averages. ':''}Drag across a chart to zoom to those dates${matchMedia('(pointer:coarse)').matches?' (hold, then drag)':''}.</p>
     ${mk('weight',`Weight${rows.some(r=>r.bfTrend!=null)?' & body fat':''}`,wUnit(),1,[{k:'scale',name:'Scale',mark:'dots',color:'faint',conv:wconv},{k:'trend',name:'Trend',mark:'line',color:'a',conv:wconv},
       ...(state.settings.goal?[{k:'goal',name:'Goal path',mark:'dash',color:'b',conv:wconv}]:[]),
       ...(rows.some(r=>r.bfTrend!=null)?[{k:'bf',name:'Body fat',mark:'dots',color:'d',axis:'bf',unit:'%'},{k:'bfTrend',name:'Body fat trend',mark:'line',color:'d',axis:'bf',unit:'%'}]:[]),
@@ -4315,9 +4348,8 @@ document.addEventListener('click',async e=>{
   if(d.act==='clearGoal'){state.settings.goal=null; touchSettings(); toast('Goal cleared. Your targets stay as they are.'); render(); return}
   if(d.act==='applyCheckin'||d.act==='checkinNow'){const p=proposal(); if(!p){toast('Not enough data to recalibrate yet.');return} applyProposal(p); toast(`Budget updated: ${fmt(p.targets.kcal)} kcal a day`); render(); return}
   if(d.act==='snooze'){lsSet('nh.snooze',todayKey()); render(); return}
-  if(d.act==='zoomBack'&&zoomBack){range=zoomBack.range; rangeDates=zoomBack.dates; zoomBack=null;
-    try{sessionStorage.setItem('nh.range',range); sessionStorage.setItem('nh.rangeDates',JSON.stringify(rangeDates))}catch(_){} render(); return}
-  if(d.range){zoomBack=null; range=d.range; try{sessionStorage.setItem('nh.range',range)}catch(_){}; render(); return}
+  if(d.range){range=d.range; zoomPrev=null; saveRange(); render(); return}
+  if(d.act==='zoomBack'){zoomBack(); return}
   if(d.act==='quick'){openSheet({type:'quick'});return}
   if(d.act==='newFood'){const log=adder; openSheet({type:'editFood',food:{name:log?search.q.trim():'',brand:log&&search.brand?search.brandName:''},then:log?'log':null});return}
   if(d.act==='editThisFood'){openSheet({type:'editFood',food:sheet.food,then:'log',entryId:sheet.entryId});return}
