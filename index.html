@@ -491,7 +491,8 @@ button.nm:hover{text-decoration:underline;text-decoration-color:var(--accent)}
 .chart .dot.c-b{fill:var(--c-b)} .chart .dot.c-c{fill:var(--c-c)} .chart .dot.c-d{fill:var(--c-d)} .chart .dot.c-e{fill:var(--c-e)} .chart .dot.c-f{fill:var(--c-f)} .chart .dot.c-g{fill:var(--c-g)}
 .chart .zero{stroke:var(--muted);stroke-width:1}
 .key.delta{width:10px;height:10px;border:0;border-radius:2px;background:linear-gradient(var(--c-e) 50%,var(--c-c) 50%)}
-.chart .ln.thin{stroke-width:1.25;opacity:.55}
+.chart .ln.thin{stroke-width:1.25;opacity:.55} .key.thin{opacity:.55;border-top-width:1px}
+.banner.early{background:var(--sunk);border:1px dashed var(--line)} .banner .review.early p{flex:1 1 100%}
 .key.dots.c-b{background:var(--c-b)} .key.dots.c-c{background:var(--c-c)} .key.dots.c-d{background:var(--c-d)} .key.dots.c-e{background:var(--c-e)} .key.dots.c-f{background:var(--c-f)} .key.dots.c-g{background:var(--c-g)}
 .legend.toggles{gap:6px}
 .range-dates{flex-wrap:wrap;gap:8px 14px}
@@ -732,6 +733,7 @@ function defaultSettings(){return{
   water:{target:null,unit:'',food:true,show:true,start:'07:00',end:'22:00',checks:[],alarm:true},   // daily water target in ml (null: the usual one), 'ml' or 'floz' (empty follows body weight), count water in logged food, show on Today
   dayParts:[...DEFAULT_DAY_PARTS],
   mealHints:{off:[],shown:[]},
+  earlySeen:'',   // the goal (startDate|targetKg) whose early-crossing note was put away (see earlyCross)
   gapsSeen:'',   // the last day with nothing logged that Today has asked about (see Missing data)   // foods often logged together: sets saved or turned down, and sets already prompted for   // start hours of the parts of the day the Foods page breaks usage into
   goal:null,   // {targetKg, ratePct (% body weight per week, negative to lose), startDate, startKg, proteinPerKg, fatPct}
   targets:[{from:'2000-01-01',...DEFAULT_TARGETS}],
@@ -1441,7 +1443,8 @@ async function lookupBarcode(code){
 // Trend weight smooths daily scale noise (exponential moving average, 10% per weigh-in); body fat readings get the same trend.
 // Expenditure comes from energy balance: over the last 3 weeks, average intake minus the change in trend weight
 // (7,700 kcal per kg), eased in 10% a day. Until there's enough logging it starts from a profile estimate.
-const KCAL_PER_KG=7700, TREND_ALPHA=0.1, TDEE_WINDOW=21, TDEE_ALPHA=0.1;
+// A second, faster average (20% per weigh-in) is only a detector: it never feeds expenditure, budgets or the goal.
+const KCAL_PER_KG=7700, TREND_ALPHA=0.1, FAST_ALPHA=0.2, TDEE_WINDOW=21, TDEE_ALPHA=0.1;
 const ACTIVITY=[[1.2,'Mostly sitting'],[1.375,'Lightly active'],[1.55,'Moderately active'],[1.725,'Very active'],[1.9,'Extremely active']];
 const PACES=[-1,-0.75,-0.5,-0.25,0,0.25,0.5];   // % of body weight per week
 const daysBetween=(a,b)=>Math.round((parseDay(b)-parseDay(a))/864e5);
@@ -1461,13 +1464,14 @@ function model(){
   const all=[...Object.keys(intake),...Object.keys(scale),...state.water.map(w=>w.date)].sort(), today=todayKey();
   const days=[];
   if(all.length){
-    let trend=null, fatTrend=null, tdee=null, dataDays=0;
+    let trend=null, fast=null, fatTrend=null, tdee=null, dataDays=0;
     for(let d=all[0]; d<=today; d=addDays(d,1)){
       const s=scale[d];
       if(s) trend=trend==null?s.kg:trend+TREND_ALPHA*(s.kg-trend);
+      if(s) fast=fast==null?s.kg:fast+FAST_ALPHA*(s.kg-fast);
       if(s&&s.fat!=null) fatTrend=fatTrend==null?s.fat:fatTrend+TREND_ALPHA*(s.fat-fatTrend);
       // a day marked missing has no intake, whatever is still logged on it
-      const row={date:d,scale:s?s.kg:null,fat:s&&s.fat!=null?s.fat:null,trend,fatTrend,intake:sk.has(d)?null:intake[d]||null,skipped:sk.has(d),tdee:null};
+      const row={date:d,scale:s?s.kg:null,fat:s&&s.fat!=null?s.fat:null,trend,fatTrend,intake:sk.has(d)?null:intake[d]||null,skipped:sk.has(d),tdee:null,fast};
       days.push(row);
       const i=days.length-1;
       if(tdee==null&&trend!=null) tdee=profileTdee(trend);
@@ -1487,6 +1491,7 @@ function model(){
   }else MODEL={days,byDate:{},dataDays:0};
   const last=days[days.length-1];
   MODEL.trendNow=last?last.trend:null;
+  MODEL.fastNow=last?last.fast:null;
   MODEL.tdeeNow=last&&last.tdee!=null?Math.round(last.tdee):null;
   MODEL.skippedRecent=days.slice(-TDEE_WINDOW-1,-1).filter(r=>r.skipped).length;
   return MODEL;
@@ -1530,6 +1535,21 @@ function proposal(){
   const g=state.settings.goal; if(!g) return null;
   const rate=goalReached(g)?0:g.ratePct, p=planFor(rate); if(!p) return null;
   return {...p,targets:macrosFor(p.kcal),reached:rate===0&&g.ratePct!==0};
+}
+// Early crossing: the fast average is already past the target in the goal's direction, the main trend isn't yet.
+// The goal stays unreached (budgets keep the plan) until the main trend gets there; this only says so out loud.
+const goalKey=g=>`${g.startDate}|${g.targetKg}`;
+function earlyCross(){
+  const g=state.settings.goal, M=model(); if(!g||!g.ratePct||M.fastNow==null||goalReached(g)) return null;
+  const past=g.ratePct<0?M.fastNow<=g.targetKg:M.fastNow>=g.targetKg; if(!past) return null;
+  return {fast:M.fastNow,slow:M.trendNow,left:Math.abs(M.trendNow-g.targetKg),lose:g.ratePct<0,seen:state.settings.earlySeen===goalKey(g)};
+}
+function earlyNote(inBanner){
+  const e=earlyCross(); if(!e||e.seen) return '';
+  const u=wUnit(), g=state.settings.goal;
+  const body=`<p><b>Early sign: you may be there already.</b> Your fast-moving average is at <b>${fmtW(e.fast)} ${u}</b>, past your ${fmtW(g.targetKg)} ${u} target. The main trend is at ${fmtW(e.slow)} ${u}, ${fmtW(e.left)} ${u} to go, and it lags by design. If you’re happy here, you could switch to maintaining now. If you keep the plan until the main trend catches up, expect to go a little further ${e.lose?'below':'above'} the target first.</p>
+    <div class="row"><button class="btn sm" data-act="goal">Change goal</button><button class="btn sm ghost" data-act="earlyOk">Keep going</button></div>`;
+  return inBanner?`<div class="review early">${body}</div>`:`<section class="banner early">${body}</section>`;
 }
 const lastCheckin=()=>[...state.checkins].sort((a,b)=>a.date<b.date?1:-1)[0];
 function checkinDue(){
@@ -2294,6 +2314,7 @@ function checkinBanner(){
   return `<section class="banner"><p><b>Weekly check-in.</b> ${p.reached?'You\u2019ve reached your goal weight, so this holds you there. ':''}Expenditure is about <b>${fmt(M.tdeeNow)} kcal</b> a day${last&&last.tdee&&Math.round(last.tdee)!==M.tdeeNow?` (was ${fmt(last.tdee)})`:''}.
     New budget: <b>${fmt(p.targets.kcal)} kcal</b>${d?` (${d>0?'+':''}${fmt(d)})`:''}, ${fmt(p.targets.protein)} g protein, ${fmt(p.targets.fat)} g fat, ${fmt(p.targets.carbs)} g carbs.</p>
     <div class="row"><button class="btn sm primary" data-act="applyCheckin">Apply</button><button class="btn sm ghost" data-act="snooze">Not now</button></div>
+    ${earlyNote(true)}
     ${(ms=>ms.length?`<div class="review"><p><b>Regular meals?</b> These foods keep showing up together. Save any as a meal, or say no and they won’t come up again.</p>${mealList(ms)}</div>`:'')(pairedMeals())}</section>`;
 }
 function foodRow(f,attr,tag){
@@ -2668,6 +2689,7 @@ function goalPanel(){
   const t=goalTiming(g.targetKg,g.ratePct), last=lastCheckin();
   return `<section class="panel stack"><h3>Goal</h3>
     <p><b>${fmtW(g.targetKg)} ${wUnit()}</b> · ${paceName(g.ratePct)}${goalReached(g)?' · <b>reached</b>':t?` · on pace for <b>${esc(parseDay(t.date).toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'}))}</b>`:''}</p>
+    ${earlyNote(false)}
     ${exp}
     <p class="small muted">${last?`Last check-in ${esc(dayLabel(last.date))}. Budgets recalibrate weekly from your expenditure.`:'Budgets recalibrate weekly from your expenditure.'}</p>
     <div class="row"><button class="btn sm" data-act="goal">Change goal</button><button class="btn sm ghost" data-act="checkinNow">Recalibrate now</button><button class="btn sm ghost" data-act="clearGoal">Clear goal</button></div>
@@ -3018,14 +3040,14 @@ function chartRows(){
     if(wFood) for(const e of state.entries) if(e.date>=from&&e.date<=to) wf[e.date]=(wf[e.date]||0)+entryNut(e,'water')}
   const wOn=d=>!!wFirst&&d>=wFirst&&d<=todayKey()&&!isSkipped(d);
   const row=r=>{const tg=targetsFor(r.date); return {w_drink:wOn(r.date)?wl[r.date]||0:null,w_food:wOn(r.date)&&wFood?wf[r.date]||0:null,w_t:wOn(r.date)?wt:null,
-    ...Object.fromEntries(tm.flatMap(c=>[['u_'+c.k,r.intake?(mic[r.date]||{})[c.k]||0:null],['ul_'+c.k,c.lim]])),date:r.date,scale:r.scale,trend:r.trend,bf:r.fat,bfTrend:r.fatTrend,tdee:r.tdee,goal:setpointOn(r.date),skip:r.skipped?1:0,
+    ...Object.fromEntries(tm.flatMap(c=>[['u_'+c.k,r.intake?(mic[r.date]||{})[c.k]||0:null],['ul_'+c.k,c.lim]])),date:r.date,scale:r.scale,trend:r.trend,fast:r.fast,bf:r.fat,bfTrend:r.fatTrend,tdee:r.tdee,goal:setpointOn(r.date),skip:r.skipped?1:0,
     net:r.intake&&r.tdee!=null?r.intake.kcal-r.tdee:null,
     ...Object.fromEntries(METRICS.map(m=>[m.k,r.intake?r.intake[m.k]:null])),...Object.fromEntries(METRICS.map(m=>['t_'+m.k,tg[m.k]]))}};
   if(!weekly) return {rows:sel.map(row),weekly};
   const out=[];
   for(let i=0;i<sel.length;i+=7){
     const wk=sel.slice(i,i+7).map(row), avg=k=>{const v=wk.map(r=>r[k]).filter(x=>x!=null); return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
-    const o={date:wk[0].date,end:wk[wk.length-1].date}; Object.keys(wk[0]).forEach(k=>{if(k!=='date') o[k]=avg(k)}); o.trend=wk[wk.length-1].trend; o.bfTrend=wk[wk.length-1].bfTrend; o.goal=wk[wk.length-1].goal; o.tdee=wk[wk.length-1].tdee; o.skip=wk.filter(r=>r.skip).length/wk.length; out.push(o);
+    const o={date:wk[0].date,end:wk[wk.length-1].date}; Object.keys(wk[0]).forEach(k=>{if(k!=='date') o[k]=avg(k)}); o.trend=wk[wk.length-1].trend; o.fast=wk[wk.length-1].fast; o.bfTrend=wk[wk.length-1].bfTrend; o.goal=wk[wk.length-1].goal; o.tdee=wk[wk.length-1].tdee; o.skip=wk.filter(r=>r.skip).length/wk.length; out.push(o);
   }
   return {rows:out,weekly};
 }
@@ -3269,7 +3291,7 @@ function viewTrends(){
       ${zoomPrev?`<button class="btn sm" data-act="zoomBack">↺ Back to ${esc((RANGES.find(r=>r[0]===zoomPrev.range)||[,'all'])[1])}</button>`:'<span class="small muted">Leave either empty for the first record or today.</span>'}</div>`:''}
     ${rows.length?`<p class="small muted">${weekly?'Long ranges show weekly averages. ':''}Drag across a chart to zoom to those dates${matchMedia('(pointer:coarse)').matches?' (hold, then drag)':''}.</p>
     ${mk('weight',`Weight${rows.some(r=>r.bfTrend!=null)?' & body fat':''}`,wUnit(),1,[{k:'scale',name:'Scale',mark:'dots',color:'faint',conv:wconv},{k:'trend',name:'Trend',mark:'line',color:'a',conv:wconv},
-      ...(state.settings.goal?[{k:'goal',name:'Goal path',mark:'dash',color:'b',conv:wconv}]:[]),
+      ...(state.settings.goal?[{k:'fast',name:'Fast trend',mark:'thin',color:'a',conv:wconv},{k:'goal',name:'Goal path',mark:'dash',color:'b',conv:wconv}]:[]),
       ...(rows.some(r=>r.bfTrend!=null)?[{k:'bf',name:'Body fat',mark:'dots',color:'d',axis:'bf',unit:'%'},{k:'bfTrend',name:'Body fat trend',mark:'line',color:'d',axis:'bf',unit:'%'}]:[]),
       ],{h:240,toggle:true,units:true})}
     ${mk('net','Calories vs expenditure','kcal',0,[{k:'kcal',name:'Calories',mark:'line',color:'a'},{k:'tdee',name:'Expenditure',mark:'line',color:'d'},
@@ -4345,6 +4367,7 @@ document.addEventListener('click',async e=>{
   if(d.act==='goal'){openSheet({type:'goal'});return}
   if(d.act==='doImport'&&sheet&&sheet.plan){const p=sheet.plan; applyImport(p); closeSheet();
     toast(`Imported ${fmt(p.days.length)} days, ${fmt(p.weighins.length)} weigh-ins and ${fmt(p.foods.length)} foods`); tab='trends'; try{sessionStorage.setItem('nh.tab',tab)}catch(_){}; render(); return}
+  if(d.act==='earlyOk'){const g=state.settings.goal; if(g){state.settings.earlySeen=goalKey(g); touchSettings()} toast('Got it. The main trend will tell you when you’re there.'); render(); return}
   if(d.act==='clearGoal'){state.settings.goal=null; touchSettings(); toast('Goal cleared. Your targets stay as they are.'); render(); return}
   if(d.act==='applyCheckin'||d.act==='checkinNow'){const p=proposal(); if(!p){toast('Not enough data to recalibrate yet.');return} applyProposal(p); toast(`Budget updated: ${fmt(p.targets.kcal)} kcal a day`); render(); return}
   if(d.act==='snooze'){lsSet('nh.snooze',todayKey()); render(); return}
