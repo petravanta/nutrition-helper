@@ -704,7 +704,7 @@ function defaultSettings(){return{
   water:{target:null,unit:'',food:true,show:true,start:'07:00',end:'22:00',checks:[],alarm:true},   // daily water target in ml (null: the usual one), 'ml' or 'floz' (empty follows body weight), count water in logged food, show on Today
   dayParts:[...DEFAULT_DAY_PARTS],
   mealHints:{off:[],shown:[]},
-  stackOnToday:true,   // supplements and medications due show as chips on Today (see Stack)
+  stackChips:false,   // show the day's stack as chips on Today, for marking skips (see Stack)
   nutriFoodOnly:false,   // the Nutrients page leaves supplements out of its averages (upper limits still count them)
   earlySeen:'',   // the goal (startDate|targetKg) whose early-crossing note was put away (see earlyCross)
   gapsSeen:'',   // the last day with nothing logged that Today has asked about (see Missing data)   // foods often logged together: sets saved or turned down, and sets already prompted for   // start hours of the parts of the day the Foods page breaks usage into
@@ -3298,8 +3298,11 @@ async function loadInfo(){
 /* ---------------- Stack: supplements and medications ---------------- */
 // state.stack: {id, kind:'supp'|'med', name, brand, amt, unit, times (doses a day), sched:{type:'daily'|'days'|'every'|'asneeded',
 //   days:[0–6, Sunday 0], every}, start, stop, notes, nut:[{k,v,u}] (what one dose gives, as typed, in any mass unit or IU)}
-// state.doses: one record per item and day, {id:'<item>|<date>', item, date, n}: doses taken. Unticking sets n to 0 instead of
-// deleting, so the deletion list never stops the same day being ticked again.
+// Your protocol is what you take: every scheduled day from start to stop counts as taken in full, up to today, with nothing
+// to tick. state.doses holds only the exceptions, one record per item and day, {id:'<item>|<date>', item, date, n}: n is what
+// was actually taken (0: skipped), or null for back to the plan. Records are never deleted, so the deletion list can't block
+// the same day later. Changing a dose from a date (see saveStackItem) stops the old version the day before and starts a new
+// one, so past days keep what you took then.
 // Both stay in this browser and the person's Drive like the rest of their data.
 const STACK_UNITS=['capsule','tablet','softgel','gummy','scoop','drop','ml','g','mg','µg','IU','puff','patch','injection'];
 const IU_PER={vitD:0.025,vitA:0.3,vitE:0.67};   // catalog units per IU: µg; µg RAE as retinol; mg as natural vitamin E (synthetic is 0.45)
@@ -3312,8 +3315,11 @@ function doseNut(r){
 }
 const stackById=id=>state.stack.find(x=>x.id===id);
 const doseRec=(id,d)=>state.doses.find(x=>x.item===id&&x.date===d);
-const dosesOn=(id,d)=>{const r=doseRec(id,d); return r?+r.n||0:0};
-function setDoses(id,d,n){const r={...(doseRec(id,d)||{id:id+'|'+d,item:id,date:d})}; r.n=Math.max(0,n); putRecord('doses',r)}
+const planned=(x,d)=>scheduledOn(x,d)&&d<=todayKey()?dosesDue(x):0;
+const takenOn=(x,r,d)=>r&&r.n!=null?Math.max(0,+r.n||0):planned(x,d);
+function dosesOn(id,d){const x=stackById(id); return x?takenOn(x,doseRec(id,d),d):0}
+const isException=(id,d)=>{const r=doseRec(id,d); return !!(r&&r.n!=null)};
+function setDoses(id,d,n){const x=stackById(id), r={...(doseRec(id,d)||{id:id+'|'+d,item:id,date:d})}; n=Math.max(0,n); r.n=x&&n===planned(x,d)?null:n; putRecord('doses',r)}
 const stackActive=(x,d)=>(!x.start||x.start<=d)&&(!x.stop||d<=x.stop);
 const dosesDue=x=>Math.max(1,Math.min(6,+x.times||1));
 function scheduledOn(x,d){
@@ -3325,23 +3331,8 @@ function scheduledOn(x,d){
   return true;
 }
 const doneOn=(x,d)=>dosesOn(x.id,d)>=dosesDue(x);
-// Scheduled days in a row with every dose taken. Today joins the streak once it's done, and doesn't break it before then.
-function stackStreak(x){
-  let d=todayKey(), n=0;
-  if(!scheduledOn(x,d)||!doneOn(x,d)) d=addDays(d,-1);
-  for(let i=0;i<1000;i++,d=addDays(d,-1)){
-    if(x.start&&d<x.start) break;
-    if(!scheduledOn(x,d)) continue;
-    if(!doneOn(x,d)) break; n++;
-  }
-  return n;
-}
-// Share of the scheduled days in the last 30 with every dose taken (today only once it's done)
-function stackAdherence(x){
-  let due=0, done=0;
-  for(let i=0;i<30;i++){const d=addDays(todayKey(),-i); if(!scheduledOn(x,d)) continue; const ok=doneOn(x,d); if(i===0&&!ok) continue; due++; if(ok) done++}
-  return due?{due,done,pct:Math.round(100*done/due)}:null;
-}
+// Days in the last 30 where less was taken than planned (skips and short days you marked)
+function stackMissed(x){let n=0; for(let i=0;i<30;i++){const d=addDays(todayKey(),-i); if(dosesOn(x.id,d)<planned(x,d)) n++} return n}
 function schedText(x){
   const s=x.sched||{type:'daily'}, t=dosesDue(x), times=t>1?`${t}× a day`:'';
   if(s.type==='asneeded') return 'As needed';
@@ -3353,10 +3344,8 @@ const doseText=x=>x.amt>0?`${fmtQty(x.amt)} ${x.unit||''}`.trim():(x.unit||'');
 // What the stack added on a day: what each dose gives times the doses ticked
 function stackNutrients(d){
   const t={};
-  for(const r of state.doses){
-    if(r.date!==d||!(r.n>0)) continue; const x=stackById(r.item); if(!x) continue;
-    for(const v of x.nut||[]){const a=doseNut(v); if(a) t[v.k]=(t[v.k]||0)+a*r.n}
-  }
+  for(const x of state.stack){const n=dosesOn(x.id,d); if(!(n>0)) continue;
+    for(const v of x.nut||[]){const a=doseNut(v); if(a) t[v.k]=(t[v.k]||0)+a*n}}
   return t;
 }
 // General notes on medicines that use up a nutrient, compete with it or need it kept steady, matched by name
@@ -3379,16 +3368,18 @@ function doseTicks(x,d){
   const n=dosesOn(x.id,d), due=dosesDue(x), s=x.sched||{};
   if(s.type==='asneeded') return `<div class="sticks"><button class="btn sm nav-btn" data-doseadd="${x.id}:-1" aria-label="One fewer dose of ${esc(x.name)}"${n?'':' disabled'}>−</button>
     <span class="scount" aria-live="polite">${n} taken</span><button class="btn sm nav-btn" data-doseadd="${x.id}:1" aria-label="Took a dose of ${esc(x.name)}">+</button></div>`;
-  return `<div class="sticks">${Array.from({length:due},(_,i)=>`<button class="tick" data-dose="${x.id}:${i}" aria-pressed="${n>i}" aria-label="${esc(x.name)}: ${due>1?`dose ${i+1} of ${due}`:'taken'}">${n>i?'✓':''}<span>${due>1?`Dose ${i+1}`:'Taken'}</span></button>`).join('')}</div>`;
+  if(d>todayKey()) return `<div class="sticks small muted">${scheduledOn(x,d)?'Planned':''}</div>`;
+  if(!planned(x,d)&&!n) return `<div class="sticks"><button class="btn sm ghost" data-doseadd="${x.id}:1">Took it anyway</button></div>`;
+  return `<div class="sticks">${Array.from({length:due},(_,i)=>`<button class="tick" data-dose="${x.id}:${i}" aria-pressed="${n>i}" aria-label="${esc(x.name)}: ${due>1?`dose ${i+1} of ${due}`:'taken'}">${n>i?'✓':''}<span>${n>i?(due>1?`Dose ${i+1}`:'Taken'):'Skipped'}</span></button>`).join('')}</div>`;
 }
 function stackRow(x,d){
-  const due=scheduledOn(x,d), st=stackStreak(x), ad=stackAdherence(x), notes=medNotes(x), as=(x.sched||{}).type==='asneeded';
+  const due=scheduledOn(x,d), miss=stackMissed(x), ex=isException(x.id,d), notes=medNotes(x), as=(x.sched||{}).type==='asneeded';
   const nut=(x.nut||[]).filter(v=>doseNut(v)>0);
   return `<article class="sitem${due||as?'':' notdue'}">
     <div class="shead"><div class="sname"><span><b>${esc(x.name)}</b>${x.kind==='med'?' <span class="pill">Med</span>':''}</span>
       <span class="small muted">${esc(metaLine([doseText(x),schedText(x),x.brand?esc(x.brand):'']))}</span></div>
       ${doseTicks(x,d)}</div>
-    <p class="small muted smeta">${as?'':!due?'Not due this day · ':''}${st?`<span class="streak">🔥 ${st}-day streak</span> · `:''}${ad?`${ad.pct}% of the last ${ad.due} due day${ad.due===1?'':'s'}`:as?'':'Nothing due yet'}
+    <p class="small muted smeta">${as?'Counts only when you log it':!due?'Not due this day':ex?'Changed for this day':'Taken as planned'}${ex?` · <button class="linkbtn" data-doseplan="${x.id}">Back to plan</button>`:''}${miss?` · ${miss} day${miss===1?'':'s'} skipped or short in the last 30`:''}
       ${nut.length?` · each dose: ${esc(nut.slice(0,4).map(v=>`${NUT[v.k].n} ${fmtQty(+v.v)} ${v.u||NUT[v.k].u}`).join(', '))}${nut.length>4?` +${nut.length-4} more`:''}`:''}</p>
     ${x.notes?`<p class="small snote">${esc(x.notes)}</p>`:''}
     ${notes.length?`<details class="smed"><summary class="small">Nutrient notes (${notes.length})</summary><ul class="small">${notes.map(m=>medNoteHtml(m)).join('')}</ul></details>`:''}
@@ -3397,8 +3388,8 @@ function stackRow(x,d){
 }
 function viewStack(){
   const today=todayKey(), live=state.stack.filter(x=>!x.stop||x.stop>=day).sort((a,b)=>(a.kind===b.kind?0:a.kind==='med'?1:-1)||a.name.localeCompare(b.name));
-  const shown=live.filter(x=>!x.start||x.start<=day), later=live.filter(x=>x.start&&x.start>day), old=state.stack.filter(x=>x.stop&&x.stop<day);
-  const dueN=shown.filter(x=>scheduledOn(x,day)), doneN=dueN.filter(x=>doneOn(x,day));
+  const shown=live.filter(x=>!x.start||x.start<=day), later=live.filter(x=>x.start&&x.start>day), old=state.stack.filter(x=>x.stop&&x.stop<day&&!x.next);
+  const dueN=shown.filter(x=>scheduledOn(x,day));
   return `<div class="stack">
     <div class="daybar"><h2>Stack</h2>
       <button class="btn nav-btn" data-day="-1" aria-label="Previous day">‹</button>
@@ -3406,23 +3397,23 @@ function viewStack(){
       <button class="btn nav-btn" data-day="1" aria-label="Next day">›</button>
       ${day!==today?'<button class="btn sm" data-act="goToday">Today</button>':''}
       <button class="btn sm primary" data-act="stackAdd" style="margin-left:auto">+ Add</button></div>
-    <p class="small muted">Supplements and medications you take, ticked off ${day===today?'today':'on '+esc(dayLabel(day))}${dueN.length?`: <b>${doneN.length} of ${dueN.length}</b> done`:''}. Nutrients in your supplements count toward the <button class="linkbtn" data-tab="nutrients">Nutrients</button> page.</p>
+    <p class="small muted">Your protocol: everything here counts as taken on its schedule, from its start date to its stop date, and its nutrients count toward the <button class="linkbtn" data-tab="nutrients">Nutrients</button> page. Nothing to tick. Tap a dose only to mark a day you skipped it${dueN.length?`; ${dueN.length} due ${day===today?'today':'on '+esc(dayLabel(day))}`:''}.</p>
     ${shown.length?`<section class="panel stack slist">${shown.map(x=>stackRow(x,day)).join('')}</section>`
-      :`<p class="empty">${state.stack.length?'Nothing on for this day.':'Add the supplements and medications you take to tick them off each day and see what they add to your nutrients.'}<br><button class="btn sm" data-act="stackAdd" style="margin-top:10px">Add one</button></p>`}
+      :`<p class="empty">${state.stack.length?'Nothing on for this day.':'Add the supplements and medications you take. They count as taken on their schedule and add to your nutrients.'}<br><button class="btn sm" data-act="stackAdd" style="margin-top:10px">Add one</button></p>`}
     ${later.length?`<section class="panel stack"><h3>Starting later</h3>${later.map(x=>`<div class="srow"><span>${esc(x.name)} <span class="small muted">from ${esc(dayLabel(x.start))}</span></span><button class="linkbtn" data-stackedit="${x.id}">Edit</button></div>`).join('')}</section>`:''}
     ${old.length?`<details class="panel"><summary><h3 style="display:inline">Stopped (${old.length})</h3></summary>${old.map(x=>`<div class="srow"><span>${esc(x.name)} <span class="small muted">${esc(metaLine([x.start?shortDate(x.start):'',`stopped ${shortDate(x.stop)}`]))}</span></span><button class="linkbtn" data-stackedit="${x.id}">Edit</button></div>`).join('')}</details>`:''}
-    <label class="small row" style="gap:8px"><input type="checkbox" id="stackOnToday"${state.settings.stackOnToday!==false?' checked':''}> Show what's due on Today</label>
+    <label class="small row" style="gap:8px"><input type="checkbox" id="stackChips"${state.settings.stackChips?' checked':''}> Show today's stack on Today, to mark skips there</label>
     ${healthNote()}
   </div>`;
 }
 const healthNote=()=>`<p class="small muted disclaimer">General education, not medical advice. Flags here suggest where to look; blood tests confirm a deficiency or excess. Check with your doctor or pharmacist before starting, stopping or changing a medication or a high-dose supplement.</p>`;
-// Today: a row of chips for what's due, one tap per dose
+// Today (optional): a row of chips for what's due; a tap marks a skip, another puts it back
 function stackPanel(){
-  if(state.settings.stackOnToday===false) return '';
+  if(!state.settings.stackChips) return '';
   const xs=state.stack.filter(x=>scheduledOn(x,day)||((x.sched||{}).type==='asneeded'&&dosesOn(x.id,day)>0));
   if(!xs.length) return '';
   const done=xs.filter(x=>doneOn(x,day)).length;
-  return `<section class="panel stack stackp" aria-label="Supplements and medications"><div class="row" style="justify-content:space-between;align-items:baseline"><h3>Stack</h3><span class="small muted">${done} of ${xs.length} done · <button class="linkbtn" data-tab="stack">Open</button></span></div>
+  return `<section class="panel stack stackp" aria-label="Supplements and medications"><div class="row" style="justify-content:space-between;align-items:baseline"><h3>Stack</h3><span class="small muted">${done===xs.length?'All as planned':`${done} of ${xs.length} taken`} · <button class="linkbtn" data-tab="stack">Open</button></span></div>
     <div class="row schips">${xs.map(x=>{const n=dosesOn(x.id,day), due=dosesDue(x), ok=n>=due;
       return `<button class="chip" data-dosecycle="${x.id}" aria-pressed="${ok}" title="${esc(doseText(x))}">${ok?'✓ ':''}${esc(x.name)}${due>1?` <span class="n">${n}/${due}</span>`:''}</button>`}).join('')}</div></section>`;
 }
@@ -3449,6 +3440,7 @@ function sheetStackItem(){
     ${s.type==='every'?`<label class="field" style="max-width:180px">Every how many days<input name="every" type="number" inputmode="numeric" min="2" max="60" value="${s.every||2}"></label>`:''}
     <div class="form sform">
       <label class="field">Started<input type="date" name="start" value="${esc(x.start||'')}"></label>
+      ${x.id&&x.start&&x.start<todayKey()?`<label class="field">Dose changes apply from<input type="date" name="from" value="${esc(x.from||todayKey())}"></label>`:''}
       <label class="field">Stopped <span class="muted">(optional)</span><input type="date" name="stop" value="${esc(x.stop||'')}"></label>
     </div>
     <div class="stack" style="gap:6px"><h3>Each dose gives</h3>
@@ -3469,7 +3461,7 @@ function readStackForm(){
   const f=document.getElementById('stackForm'); if(!f||!sheet||!sheet.draft) return;
   const x=sheet.draft, v=n=>f.elements[n]?f.elements[n].value:undefined;
   x.name=String(v('name')||'').trim(); x.brand=String(v('brand')||'').trim(); x.amt=num(v('amt')); x.unit=String(v('unit')||'').trim();
-  x.times=+v('times')||1; x.notes=String(v('notes')||'').trim(); x.start=v('start')||''; x.stop=v('stop')||'';
+  x.times=+v('times')||1; x.notes=String(v('notes')||'').trim(); x.start=v('start')||''; x.stop=v('stop')||''; if(f.elements.from) x.from=v('from')||'';
   x.sched={...x.sched,type:v('stype')||'daily'};
   if(f.elements.sday) x.sched.days=[...f.querySelectorAll('[name=sday]:checked')].map(c=>+c.value);
   if(f.elements.every) x.sched.every=Math.max(2,Math.round(num(v('every'))||2));
@@ -3484,6 +3476,13 @@ function saveStackItem(){
   const rec={...(old||{}),id:old?old.id:'s'+uid6(),kind:x.kind==='med'?'med':'supp',name:x.name,brand:x.brand,amt:x.amt>0?x.amt:null,unit:x.unit,
     times:dosesDue(x),sched:{type:x.sched.type,...(x.sched.type==='days'?{days:x.sched.days}:{}),...(x.sched.type==='every'?{every:x.sched.every}:{})},
     start:x.start||todayKey(),stop:x.stop||'',notes:x.notes,nut:x.nut.filter(r=>NUT[r.k]&&r.v>0).map(({k,v,u})=>({k,v,u})),...(x.preset?{preset:x.preset}:{})};
+  // A changed dose or schedule from a later date keeps the old version for the days before it
+  const doseKey=r=>JSON.stringify([r.amt,r.unit,r.times,r.sched,r.nut]);
+  if(old&&x.from&&x.from>old.start&&doseKey(old)!==doseKey(rec)&&(!old.stop||x.from<=old.stop)){
+    const nw={...rec,id:'s'+uid6(),start:x.from,prev:old.id}; delete nw.next;
+    putRecord('stack',{...old,stop:addDays(x.from,-1),next:nw.id}); putRecord('stack',nw);
+    toast(`Saved. The new dose counts from ${dayLabel(x.from).replace(/^(Today|Yesterday|Tomorrow)$/,s=>s.toLowerCase())}; days before keep the old one.`); return true;
+  }
   putRecord('stack',rec); toast(old?'Saved':`Added ${rec.name}`); return true;
 }
 function applyPreset(id){
@@ -3510,7 +3509,7 @@ function nutriRows(){
   const set=new Set(days), ents=new Map(), doses=new Map(), skips=skipDays(), foods=new Map(state.foods.map(f=>[f.id,f])), keys=nutriKeys();
   const push=(m,k,v)=>{const a=m.get(k); a?a.push(v):m.set(k,[v])};
   for(const e of state.entries) if(set.has(e.date)) push(ents,e.date,e);
-  for(const r of state.doses) if(set.has(r.date)&&r.n>0) push(doses,r.date,r);
+  for(const r of state.doses) if(set.has(r.date)) doses.set(r.item+'|'+r.date,r);
   const rows=days.map(d=>{
     const es=ents.get(d)||[], food={}, known={}, supp={}; let kcal=0;
     for(const e of es){
@@ -3518,7 +3517,7 @@ function nutriRows(){
       for(const k of keys){const v=entryNut(e,k); if(v) food[k]=(food[k]||0)+v;
         if(v||(e.more&&k in e.more)||(f&&f.per100&&k in f.per100)) known[k]=(known[k]||0)+kc}
     }
-    for(const r of doses.get(d)||[]){const x=stackById(r.item); if(!x) continue; for(const v of x.nut||[]){const a=doseNut(v); if(a) supp[v.k]=(supp[v.k]||0)+a*r.n}}
+    for(const x of state.stack){const n=takenOn(x,doses.get(x.id+'|'+d),d); if(!(n>0)) continue; for(const v of x.nut||[]){const a=doseNut(v); if(a) supp[v.k]=(supp[v.k]||0)+a*n}}
     return {d,logged:es.length>0&&!skips.has(d),food,supp,known,kcal,es};
   });
   NUTRI={at:today,rows};
@@ -3628,7 +3627,7 @@ function sheetNutrient(){
   const k=sheet.k, x=NUT[k], rows=nutriRows(), foodOnly=nutriFoodOnly(), s=nutriStats(k,rows,foodOnly), i=INFO.nutrients[k], [pc,pl]=NUTRI_PILL[s.st];
   const d30=rows.slice(-30).filter(r=>r.logged), src=new Map();
   for(const r of d30) for(const e of r.es){const v=entryNut(e,k); if(v>0){const nm=e.recipe?e.recipe.name:e.name; src.set(nm,(src.get(nm)||0)+v)}}
-  const stackSrc=new Map(); if(!foodOnly) for(const r of d30) for(const dr of state.doses.filter(z=>z.date===r.d&&z.n>0)){const it=stackById(dr.item); if(!it) continue; const a=(it.nut||[]).filter(v=>v.k===k).reduce((p,v)=>p+doseNut(v),0)*dr.n; if(a>0) stackSrc.set('💊 '+it.name,(stackSrc.get('💊 '+it.name)||0)+a)}
+  const stackSrc=new Map(); if(!foodOnly) for(const r of d30) for(const it of state.stack){const a=(it.nut||[]).filter(v=>v.k===k).reduce((p,v)=>p+doseNut(v),0)*dosesOn(it.id,r.d); if(a>0) stackSrc.set('💊 '+it.name,(stackSrc.get('💊 '+it.name)||0)+a)}
   const all=[...src,...stackSrc].sort((a,b)=>b[1]-a[1]), totAll=all.reduce((a,[,v])=>a+v,0), topSrc=all.slice(0,6);
   const picks=s.t.kind==='ceiling'?[]:nutriFoods(k), meds=stackMedsFor(k), u=x.u;
   const statRow=(l,a,p)=>`<span>${l}</span><b>${a==null?'–':fmtNut(a)+' '+u}</b><span>${pctText(p)}</span>`;
@@ -4658,6 +4657,7 @@ document.addEventListener('click',async e=>{
   if(d.dose){const [id,i]=d.dose.split(':'), x=stackById(id); if(!x) return; const n=dosesOn(id,day); setDoses(id,day,n>+i?+i:+i+1); render(); return}
   if(d.doseadd){const [id,by]=d.doseadd.split(':'); setDoses(id,day,dosesOn(id,day)+(+by)); render(); return}
   if(d.dosecycle){const x=stackById(d.dosecycle); if(!x) return; const n=dosesOn(x.id,day); setDoses(x.id,day,n>=dosesDue(x)?0:n+1); render(); return}
+  if(d.doseplan){const x=stackById(d.doseplan); if(x) setDoses(x.id,day,planned(x,day)); render(); return}
   if(d.ntip){const k=d.ntip, on=!openTips.delete(k); if(on) openTips.add(k); t.setAttribute('aria-expanded',on); const el=document.getElementById('tip-'+k); if(el) el.hidden=!on; return}
   if(d.nutopen){openSheet({type:'nutrient',k:d.nutopen}); return}
   if(d.nutsrc){state.settings.nutriFoodOnly=d.nutsrc==='food'; touchSettings(); render(); return}
@@ -4800,7 +4800,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='dayPick'&&t.value){day=t.value;render();return}
   if(t.id==='stackPreset'&&sheet&&sheet.draft){if(t.value){applyPreset(t.value); renderSheet()} return}
   if((t.id==='stackType'||t.dataset.snutk!=null)&&sheet&&sheet.draft){readStackForm(); renderSheet(); return}
-  if(t.id==='stackOnToday'){state.settings.stackOnToday=t.checked; touchSettings(); return}
+  if(t.id==='stackChips'){state.settings.stackChips=t.checked; touchSettings(); return}
   if(t.id==='addDay'&&t.value){day=t.value; adderWhenChanged(); return}
   if(t.id==='addTime'){addTime=t.value||null; const w=document.getElementById('adderWhen'); if(w&&!w.querySelector('[data-act="addNow"]')&&addTime) w.insertAdjacentHTML('beforeend','<button class="btn nav-btn" type="button" data-act="addNow" aria-label="Back to now" title="Back to now">↺</button>'); return}
   if(t.id==='rangeFrom'||t.id==='rangeTo'){rangeDates[t.id==='rangeFrom'?'from':'to']=t.value; try{sessionStorage.setItem('nh.rangeDates',JSON.stringify(rangeDates))}catch(_){} render(); return}
