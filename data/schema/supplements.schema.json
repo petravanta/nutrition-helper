@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Common supplements",
+  "description": "Presets offered when adding a supplement to the Stack page. Typical label amounts; people edit them to match their own label.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "name", "amt", "unit", "nut"],
+    "properties": {
+      "id": {"type": "string", "pattern": "^[a-z0-9-]+$", "description": "Stable id, never renamed or reused; saved on items made from it."},
+      "name": {"type": "string", "description": "Name as it appears in the picker and on the new item."},
+      "amt": {"type": "number", "exclusiveMinimum": 0, "description": "How many units make one dose."},
+      "unit": {"type": "string", "description": "Dose unit, e.g. capsule, tablet, scoop, g."},
+      "nut": {
+        "type": "array",
+        "description": "What one dose gives.",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["k", "v", "u"],
+          "properties": {
+            "k": {"type": "string", "description": "NUTRIENTS catalog key."},
+            "v": {"type": "number", "exclusiveMinimum": 0, "description": "Amount per dose."},
+            "u": {"type": "string", "enum": ["g", "mg", "µg", "IU"], "description": "Unit of v; IU only for vitD, vitA and vitE."}
+          }
+        }
+      },
+      "why": {"type": "string", "description": "Optional note on the amounts."}
+    }
+  }
+}

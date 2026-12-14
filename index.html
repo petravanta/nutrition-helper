@@ -454,6 +454,69 @@ details summary{cursor:pointer}
 .cmp b{font-family:var(--f-mono);font-weight:500}
 .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;vertical-align:-1px;margin-right:6px}
 @media (prefers-reduced-motion:no-preference){.spin{animation:sp 0.8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}}
+/* Stack: supplements and medications */
+.slist{gap:0}
+.sitem{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-top:1px solid var(--line)}
+.sitem:first-child{border-top:0;padding-top:0}
+.sitem.notdue .sname b{color:var(--muted)}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.sname{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 180px}
+.sname b{font-size:15px}
+.sticks{display:flex;gap:6px;align-items:center}
+.tick{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 12px 4px 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.tick::before{content:'';width:18px;height:18px;border-radius:50%;border:2px solid var(--line);box-sizing:border-box}
+.tick[aria-pressed="true"]{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.tick[aria-pressed="true"]::before{border-color:var(--ok);background:var(--ok);content:'✓';color:var(--surface);font-size:12px;line-height:14px;text-align:center}
+.tick{font-size:0}.tick span{font-size:13px}
+.scount{min-width:62px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.smeta{margin:0}.snote{margin:0;white-space:pre-wrap}
+.smed summary{cursor:pointer;color:var(--accent)}.smed ul,.banner ul{margin:4px 0 0;padding-left:18px}
+.srow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.stackp .schips{gap:6px}
+.chip .n{font-variant-numeric:tabular-nums;opacity:.8}
+.sform{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sform .field.wide{grid-column:span 2}
+@media (min-width:641px){.sform{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.sdays{gap:4px 12px}.sdays label{display:inline-flex;gap:4px;align-items:center}
+.snut{display:grid;grid-template-columns:minmax(0,1fr) 90px 74px auto;gap:6px;align-items:center}
+.fromstack{font-size:11px;color:var(--muted);margin-left:4px;white-space:nowrap}
+.disclaimer{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+.streak{white-space:nowrap}
+/* Nutrients page */
+.nsum p{margin:0}
+.ncards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;align-items:start}
+.ncard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.ncard.st-low,.ncard.st-high{border-color:var(--danger)}
+.ncard.st-over,.ncard.st-under{border-left:3px solid var(--warn)}
+.ncard.st-few,.ncard.st-patchy{opacity:.85}
+.nhead{display:flex;align-items:center;gap:6px}
+.nname{background:none;border:0;padding:0;font:inherit;font-weight:700;font-size:15px;color:var(--ink);text-align:left;cursor:pointer;min-height:28px}
+.nname:hover{color:var(--accent);text-decoration:underline}
+.ninfo{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--sunk);color:var(--muted);font:600 12px/1 var(--f-mono,monospace);cursor:pointer;flex:none;padding:0}
+.ninfo[aria-expanded="true"]{background:var(--accent);color:var(--surface);border-color:var(--accent)}
+.nhead .pill{margin-left:auto}
+.nnums{display:flex;align-items:flex-end;gap:14px}
+.nnums span{display:flex;flex-direction:column}
+.nnums small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.nnums b{font-family:var(--f-mono,monospace);font-weight:500;font-size:18px}
+.nnums svg{margin-left:auto}
+.nspark rect{fill:var(--c-b,var(--accent));opacity:.75}.nspark .base{stroke:var(--line)}.nspark .tgt{stroke:var(--ink);stroke-dasharray:3 2;stroke-width:1}
+.ncard .meter{height:6px}.st-low .meter i,.st-high .meter i{background:var(--danger)}.st-under .meter i,.st-over .meter i{background:var(--warn)}.st-ok .meter i{background:var(--ok)}
+.ncard .meter.ceil i{background:var(--c-b,var(--accent))}.st-over .meter.ceil i{background:var(--warn)}
+.nline{margin:0}
+.ntip{background:var(--sunk);border-radius:8px;padding:8px 10px;font-size:13px}
+.ntip p{margin:0 0 6px}.ntip p:last-child{margin:0}
+.nchart{width:100%;height:auto;aspect-ratio:600/170;flex:none;display:block;margin-top:6px}
+.nchart .bf{fill:var(--c-b,var(--accent));opacity:.7}.nchart .bs{fill:var(--c-d,var(--warn));opacity:.8}.nchart .nd{fill:var(--line)}
+.nchart .tgt{stroke:var(--ink);stroke-dasharray:5 3;stroke-width:1.2}.nchart .ul{stroke:var(--danger);stroke-dasharray:2 3;stroke-width:1.5}
+.nchart polyline{fill:none;stroke:var(--c-a,var(--accent));stroke-width:2.2;stroke-linejoin:round}
+.nchart text{font-size:11px;fill:var(--muted)}
+.legend .sw{display:inline-block;width:12px;height:8px;border-radius:2px}
+.sw.bf{background:var(--c-b,var(--accent));opacity:.7}.sw.bs{background:var(--c-d,var(--warn))}.sw.ln{height:3px;background:var(--c-a,var(--accent))}
+.sw.tg{height:0;border-top:2px dashed var(--ink)}.sw.ulk{height:0;border-top:2px dotted var(--danger)}
+.nstats{grid-template-columns:auto repeat(2,minmax(0,1fr));margin-top:8px}
+.nsrc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:14px}
+.nsrc span:nth-child(odd){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -473,6 +536,8 @@ details summary{cursor:pointer}
       <button role="tab" data-tab="weight" aria-selected="false">Weight</button>
       <button role="tab" data-tab="body" aria-selected="false">Measurements</button>
       <button role="tab" data-tab="trends" aria-selected="false">Trends</button>
+      <button role="tab" data-tab="nutrients" aria-selected="false">Nutrients</button>
+      <button role="tab" data-tab="stack" aria-selected="false">Stack</button>
       <button role="tab" data-tab="foods" aria-selected="false">Foods</button>
       <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
     </nav>
@@ -639,6 +704,8 @@ function defaultSettings(){return{
   water:{target:null,unit:'',food:true,show:true,start:'07:00',end:'22:00',checks:[],alarm:true},   // daily water target in ml (null: the usual one), 'ml' or 'floz' (empty follows body weight), count water in logged food, show on Today
   dayParts:[...DEFAULT_DAY_PARTS],
   mealHints:{off:[],shown:[]},
+  stackOnToday:true,   // supplements and medications due show as chips on Today (see Stack)
+  nutriFoodOnly:false,   // the Nutrients page leaves supplements out of its averages (upper limits still count them)
   earlySeen:'',   // the goal (startDate|targetKg) whose early-crossing note was put away (see earlyCross)
   gapsSeen:'',   // the last day with nothing logged that Today has asked about (see Missing data)   // foods often logged together: sets saved or turned down, and sets already prompted for   // start hours of the parts of the day the Foods page breaks usage into
   goal:null,   // {targetKg, ratePct (% body weight per week, negative to lose), startDate, startKg, proteinPerKg, fatPct}
@@ -646,8 +713,9 @@ function defaultSettings(){return{
   updatedAt:''
 };}
 // skips: days marked as missing data ({id,date}), one record per day, so a range can be undone a day at a time
-const LISTS=['entries','weighins','foods','checkins','recipes','measurements','water','skips'];
-function emptyState(){return{settings:defaultSettings(),entries:[],weighins:[],foods:[],checkins:[],recipes:[],measurements:[],water:[],skips:[],deleted:[]}}
+// stack and doses: supplements and medications, and the doses ticked off each day (see Stack)
+const LISTS=['entries','weighins','foods','checkins','recipes','measurements','water','skips','stack','doses'];
+function emptyState(){return{settings:defaultSettings(),entries:[],weighins:[],foods:[],checkins:[],recipes:[],measurements:[],water:[],skips:[],stack:[],doses:[],deleted:[]}}
 let state=emptyState();
 
 function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
@@ -686,7 +754,7 @@ function normalize(j){
   return s;
 }
 const local=lsGet(LS_KEY); if(local) state=normalize(local);
-function saveLocal(){MODEL=null; PAIRED=null; if(!lsSet(LS_KEY,state)) toast('This browser is out of space. Export a backup.'); driveSoon()}
+function saveLocal(){MODEL=null; PAIRED=null; NUTRI=null; if(!lsSet(LS_KEY,state)) toast('This browser is out of space. Export a backup.'); driveSoon()}
 function touchSettings(){state.settings.updatedAt=nowIso(); saveLocal()}
 function putRecord(list,rec){rec.u=nowIso(); const a=state[list], i=a.findIndex(x=>x.id===rec.id); i>=0?a[i]=rec:a.push(rec); saveLocal()}
 function dropRecord(list,id){state[list]=state[list].filter(x=>x.id!==id); state.deleted.push(id); saveLocal()}
@@ -1360,7 +1428,7 @@ function bmrFor(kg){
   return 10*kg+6.25*p.heightCm-5*age+(p.sex==='female'?-161:5);
 }
 const profileTdee=kg=>{const b=bmrFor(kg); return b?b*(state.settings.profile.activity||1.375):null};
-let MODEL=null;
+let MODEL=null, NUTRI=null;
 function model(){
   if(MODEL) return MODEL;
   const intake={}, scale={};
@@ -1643,7 +1711,7 @@ function mergeIn(r){
   if(!r||r.app!=='nutrition-helper') return false;
   const o=normalize(r), before=JSON.stringify(state);
   const del=new Set([...state.deleted,...o.deleted]);
-  MODEL=null; PAIRED=null;
+  MODEL=null; PAIRED=null; NUTRI=null;
   for(const k of LISTS){
     const byId=new Map();
     [...o[k],...state[k]].forEach(x=>{if(!x.id||del.has(x.id)) return; const h=byId.get(x.id); if(!h||(x.u||'')>=(h.u||'')) byId.set(x.id,x)});
@@ -1726,11 +1794,11 @@ function budgetCard(m,eaten,target){
     <div class="meter" role="img" aria-label="${m.n}: ${fmt(eaten)} of ${fmt(target)} ${m.u}"><i style="width:${b.pct}%"></i></div>
     <span class="rem">${b.rem}</span></div>`;
 }
-function microRow(c,eaten,limit){
-  const x=NUT[c.k];
-  if(limit==null) return `<div class="mic"><span class="nm">${x.n}</span><span class="v">${fmtNut(eaten)}<small> ${x.u}</small></span></div>`;
+function microRow(c,eaten,limit,supp=0){
+  const x=NUT[c.k], pill=supp>0?` <small class="fromstack" title="From your supplements">💊 ${fmtNut(supp)}</small>`:'';
+  if(limit==null) return `<div class="mic"><span class="nm">${x.n}${pill}</span><span class="v">${fmtNut(eaten)}<small> ${x.u}</small></span></div>`;
   const b=budgetState(c.kind,eaten,limit,x.u,fmtNut);
-  return `<div class="mic ${b.cls}"><span class="nm">${x.n}<small>${kindTag(c.kind)}</small></span>
+  return `<div class="mic ${b.cls}"><span class="nm">${x.n}<small>${kindTag(c.kind)}</small>${pill}</span>
     <span class="v">${fmtNut(eaten)}<small> / ${fmtNut(limit)} ${x.u}</small></span>
     <div class="meter" role="img" aria-label="${x.n}: ${fmtNut(eaten)} of ${fmtNut(limit)} ${x.u}"><i style="width:${b.pct}%"></i></div>
     <span class="rem">${b.rem}</span></div>`;
@@ -1738,10 +1806,10 @@ function microRow(c,eaten,limit){
 function microsPanel(){
   const on=state.settings.micros;
   if(!on.length) return '';
-  const n=dayNutrients(day);
+  const n=dayNutrients(day), sp=stackNutrients(day);
   return `<section class="panel stack micros" aria-label="Micronutrients">
     <div class="row" style="justify-content:space-between"><h3>Micros</h3><button class="btn sm ghost" data-act="chooseMicros">Choose</button></div>
-    <div>${on.map(c=>microRow(c,n[c.k]||0,microLimit(c))).join('')}</div></section>`;
+    <div>${on.map(c=>microRow(c,(n[c.k]||0)+(sp[c.k]||0),microLimit(c),sp[c.k]||0)).join('')}</div></section>`;
 }
 const entryAmt=e=>e.qty==null?'':unitKind(e.unit)==='serving'?`${fmtQty(e.qty)} × ${esc(e.unitLabel)}`:`${fmtQty(e.qty)} ${esc(e.unitLabel)}`;
 // The grams behind a row's mini chart, shown when the chart is tapped
@@ -1921,6 +1989,7 @@ function viewToday(){
     ${commonPanel()}
     ${gapPanel(gap)}
     ${microsPanel()}
+    ${stackPanel()}
     ${waterPanel()}
     <section class="panel stack late">
       <div class="row" style="justify-content:space-between"><h3>Eaten ${day===todayKey()?'today':'this day'}</h3>
@@ -3213,6 +3282,372 @@ function viewTrends(){
   </div>`;
 }
 
+/* ---------------- Built-in knowledge ---------------- */
+// What each nutrient does, medication–nutrient interactions and common supplements live in data/*.json (see README,
+// Extending the app). They load after the first paint; until then the views below show without the extra notes.
+const INFO={nutrients:{},meds:[],presets:[],ready:false};
+async function loadInfo(){
+  const get=f=>fetch(`data/${f}.json`).then(r=>r.ok?r.json():[]).catch(()=>[]);
+  const [n,m,p]=await Promise.all(['nutrients','med-interactions','supplements'].map(get));
+  INFO.nutrients=Object.fromEntries((Array.isArray(n)?n:[]).filter(x=>NUT[x.key]).map(x=>[x.key,x]));
+  INFO.meds=Array.isArray(m)?m:[]; INFO.presets=Array.isArray(p)?p:[]; INFO.ready=true;
+  if(tab==='nutrients'||tab==='stack') render();
+  if(sheet&&(sheet.type==='nutrient'||sheet.type==='stackItem')) renderSheet();
+}
+
+/* ---------------- Stack: supplements and medications ---------------- */
+// state.stack: {id, kind:'supp'|'med', name, brand, amt, unit, times (doses a day), sched:{type:'daily'|'days'|'every'|'asneeded',
+//   days:[0–6, Sunday 0], every}, start, stop, notes, nut:[{k,v,u}] (what one dose gives, as typed, in any mass unit or IU)}
+// state.doses: one record per item and day, {id:'<item>|<date>', item, date, n}: doses taken. Unticking sets n to 0 instead of
+// deleting, so the deletion list never stops the same day being ticked again.
+// Both stay in this browser and the person's Drive like the rest of their data.
+const STACK_UNITS=['capsule','tablet','softgel','gummy','scoop','drop','ml','g','mg','µg','IU','puff','patch','injection'];
+const IU_PER={vitD:0.025,vitA:0.3,vitE:0.67};   // catalog units per IU: µg; µg RAE as retinol; mg as natural vitamin E (synthetic is 0.45)
+const WEEKDAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function nutUnits(k){const u=NUT[k].u, out=[u]; if(u in MASS_IN_G) for(const x of ['g','mg','µg']) if(x!==u) out.push(x); if(IU_PER[k]) out.push('IU'); return out}
+function doseNut(r){
+  if(!r||!NUT[r.k]) return 0; const v=+r.v||0; if(!(v>0)) return 0;
+  if(r.u==='IU') return IU_PER[r.k]?v*IU_PER[r.k]:0;
+  const c=convertMass(v,r.u||NUT[r.k].u,NUT[r.k].u); return c==null?0:c;
+}
+const stackById=id=>state.stack.find(x=>x.id===id);
+const doseRec=(id,d)=>state.doses.find(x=>x.item===id&&x.date===d);
+const dosesOn=(id,d)=>{const r=doseRec(id,d); return r?+r.n||0:0};
+function setDoses(id,d,n){const r={...(doseRec(id,d)||{id:id+'|'+d,item:id,date:d})}; r.n=Math.max(0,n); putRecord('doses',r)}
+const stackActive=(x,d)=>(!x.start||x.start<=d)&&(!x.stop||d<=x.stop);
+const dosesDue=x=>Math.max(1,Math.min(6,+x.times||1));
+function scheduledOn(x,d){
+  if(!stackActive(x,d)) return false;
+  const s=x.sched||{type:'daily'};
+  if(s.type==='asneeded') return false;
+  if(s.type==='days') return (s.days||[]).includes(parseDay(d).getDay());
+  if(s.type==='every') return !x.start||daysBetween(x.start,d)%Math.max(1,+s.every||1)===0;
+  return true;
+}
+const doneOn=(x,d)=>dosesOn(x.id,d)>=dosesDue(x);
+// Scheduled days in a row with every dose taken. Today joins the streak once it's done, and doesn't break it before then.
+function stackStreak(x){
+  let d=todayKey(), n=0;
+  if(!scheduledOn(x,d)||!doneOn(x,d)) d=addDays(d,-1);
+  for(let i=0;i<1000;i++,d=addDays(d,-1)){
+    if(x.start&&d<x.start) break;
+    if(!scheduledOn(x,d)) continue;
+    if(!doneOn(x,d)) break; n++;
+  }
+  return n;
+}
+// Share of the scheduled days in the last 30 with every dose taken (today only once it's done)
+function stackAdherence(x){
+  let due=0, done=0;
+  for(let i=0;i<30;i++){const d=addDays(todayKey(),-i); if(!scheduledOn(x,d)) continue; const ok=doneOn(x,d); if(i===0&&!ok) continue; due++; if(ok) done++}
+  return due?{due,done,pct:Math.round(100*done/due)}:null;
+}
+function schedText(x){
+  const s=x.sched||{type:'daily'}, t=dosesDue(x), times=t>1?`${t}× a day`:'';
+  if(s.type==='asneeded') return 'As needed';
+  if(s.type==='days') return [((s.days||[]).length===7?'Every day':(s.days||[]).map(i=>WEEKDAYS[i]).join(', ')||'No days picked'),times].filter(Boolean).join(', ');
+  if(s.type==='every') return [`Every ${Math.max(1,+s.every||1)===1?'day':Math.max(1,+s.every||1)+' days'}`,times].filter(Boolean).join(', ');
+  return times||'Daily';
+}
+const doseText=x=>x.amt>0?`${fmtQty(x.amt)} ${x.unit||''}`.trim():(x.unit||'');
+// What the stack added on a day: what each dose gives times the doses ticked
+function stackNutrients(d){
+  const t={};
+  for(const r of state.doses){
+    if(r.date!==d||!(r.n>0)) continue; const x=stackById(r.item); if(!x) continue;
+    for(const v of x.nut||[]){const a=doseNut(v); if(a) t[v.k]=(t[v.k]||0)+a*r.n}
+  }
+  return t;
+}
+// General notes on medicines that use up a nutrient, compete with it or need it kept steady, matched by name
+function medNotes(x){
+  const n=` ${String(x.name||'')} ${String(x.brand||'')} `.toLowerCase();
+  return INFO.meds.filter(m=>(m.match||[]).some(w=>n.includes(String(w).toLowerCase())));
+}
+function stackMedsFor(k){
+  const out=[];
+  for(const x of state.stack){if(x.stop&&x.stop<todayKey()) continue; for(const m of medNotes(x)) if((m.nutrients||[]).includes(k)) out.push({x,m})}
+  return out;
+}
+const EFFECT_TEXT={lowers:'may lower',raises:'may raise',timing:'take apart from',steady:'keep steady',avoid:'watch out',note:'note'};
+function medNoteHtml(m,x){
+  const ks=(m.nutrients||[]).filter(k=>NUT[k]).map(k=>NUT[k].n);
+  return `<li><b>${esc(m.name)}</b>${x?` (your ${esc(x.name)})`:''}${ks.length?` · ${EFFECT_TEXT[m.effect]||''} ${esc(andList(ks))}`:''}. ${esc(m.note)}</li>`;
+}
+
+function doseTicks(x,d){
+  const n=dosesOn(x.id,d), due=dosesDue(x), s=x.sched||{};
+  if(s.type==='asneeded') return `<div class="sticks"><button class="btn sm nav-btn" data-doseadd="${x.id}:-1" aria-label="One fewer dose of ${esc(x.name)}"${n?'':' disabled'}>−</button>
+    <span class="scount" aria-live="polite">${n} taken</span><button class="btn sm nav-btn" data-doseadd="${x.id}:1" aria-label="Took a dose of ${esc(x.name)}">+</button></div>`;
+  return `<div class="sticks">${Array.from({length:due},(_,i)=>`<button class="tick" data-dose="${x.id}:${i}" aria-pressed="${n>i}" aria-label="${esc(x.name)}: ${due>1?`dose ${i+1} of ${due}`:'taken'}">${n>i?'✓':''}<span>${due>1?`Dose ${i+1}`:'Taken'}</span></button>`).join('')}</div>`;
+}
+function stackRow(x,d){
+  const due=scheduledOn(x,d), st=stackStreak(x), ad=stackAdherence(x), notes=medNotes(x), as=(x.sched||{}).type==='asneeded';
+  const nut=(x.nut||[]).filter(v=>doseNut(v)>0);
+  return `<article class="sitem${due||as?'':' notdue'}">
+    <div class="shead"><div class="sname"><span><b>${esc(x.name)}</b>${x.kind==='med'?' <span class="pill">Med</span>':''}</span>
+      <span class="small muted">${esc(metaLine([doseText(x),schedText(x),x.brand?esc(x.brand):'']))}</span></div>
+      ${doseTicks(x,d)}</div>
+    <p class="small muted smeta">${as?'':!due?'Not due this day · ':''}${st?`<span class="streak">🔥 ${st}-day streak</span> · `:''}${ad?`${ad.pct}% of the last ${ad.due} due day${ad.due===1?'':'s'}`:as?'':'Nothing due yet'}
+      ${nut.length?` · each dose: ${esc(nut.slice(0,4).map(v=>`${NUT[v.k].n} ${fmtQty(+v.v)} ${v.u||NUT[v.k].u}`).join(', '))}${nut.length>4?` +${nut.length-4} more`:''}`:''}</p>
+    ${x.notes?`<p class="small snote">${esc(x.notes)}</p>`:''}
+    ${notes.length?`<details class="smed"><summary class="small">Nutrient notes (${notes.length})</summary><ul class="small">${notes.map(m=>medNoteHtml(m)).join('')}</ul></details>`:''}
+    <div class="row"><button class="linkbtn" data-stackedit="${x.id}">Edit</button></div>
+  </article>`;
+}
+function viewStack(){
+  const today=todayKey(), live=state.stack.filter(x=>!x.stop||x.stop>=day).sort((a,b)=>(a.kind===b.kind?0:a.kind==='med'?1:-1)||a.name.localeCompare(b.name));
+  const shown=live.filter(x=>!x.start||x.start<=day), later=live.filter(x=>x.start&&x.start>day), old=state.stack.filter(x=>x.stop&&x.stop<day);
+  const dueN=shown.filter(x=>scheduledOn(x,day)), doneN=dueN.filter(x=>doneOn(x,day));
+  return `<div class="stack">
+    <div class="daybar"><h2>Stack</h2>
+      <button class="btn nav-btn" data-day="-1" aria-label="Previous day">‹</button>
+      <input type="date" id="dayPick" value="${day}" aria-label="Pick a day">
+      <button class="btn nav-btn" data-day="1" aria-label="Next day">›</button>
+      ${day!==today?'<button class="btn sm" data-act="goToday">Today</button>':''}
+      <button class="btn sm primary" data-act="stackAdd" style="margin-left:auto">+ Add</button></div>
+    <p class="small muted">Supplements and medications you take, ticked off ${day===today?'today':'on '+esc(dayLabel(day))}${dueN.length?`: <b>${doneN.length} of ${dueN.length}</b> done`:''}. Nutrients in your supplements count toward the <button class="linkbtn" data-tab="nutrients">Nutrients</button> page.</p>
+    ${shown.length?`<section class="panel stack slist">${shown.map(x=>stackRow(x,day)).join('')}</section>`
+      :`<p class="empty">${state.stack.length?'Nothing on for this day.':'Add the supplements and medications you take to tick them off each day and see what they add to your nutrients.'}<br><button class="btn sm" data-act="stackAdd" style="margin-top:10px">Add one</button></p>`}
+    ${later.length?`<section class="panel stack"><h3>Starting later</h3>${later.map(x=>`<div class="srow"><span>${esc(x.name)} <span class="small muted">from ${esc(dayLabel(x.start))}</span></span><button class="linkbtn" data-stackedit="${x.id}">Edit</button></div>`).join('')}</section>`:''}
+    ${old.length?`<details class="panel"><summary><h3 style="display:inline">Stopped (${old.length})</h3></summary>${old.map(x=>`<div class="srow"><span>${esc(x.name)} <span class="small muted">${esc(metaLine([x.start?shortDate(x.start):'',`stopped ${shortDate(x.stop)}`]))}</span></span><button class="linkbtn" data-stackedit="${x.id}">Edit</button></div>`).join('')}</details>`:''}
+    <label class="small row" style="gap:8px"><input type="checkbox" id="stackOnToday"${state.settings.stackOnToday!==false?' checked':''}> Show what's due on Today</label>
+    ${healthNote()}
+  </div>`;
+}
+const healthNote=()=>`<p class="small muted disclaimer">General education, not medical advice. Flags here suggest where to look; blood tests confirm a deficiency or excess. Check with your doctor or pharmacist before starting, stopping or changing a medication or a high-dose supplement.</p>`;
+// Today: a row of chips for what's due, one tap per dose
+function stackPanel(){
+  if(state.settings.stackOnToday===false) return '';
+  const xs=state.stack.filter(x=>scheduledOn(x,day)||((x.sched||{}).type==='asneeded'&&dosesOn(x.id,day)>0));
+  if(!xs.length) return '';
+  const done=xs.filter(x=>doneOn(x,day)).length;
+  return `<section class="panel stack stackp" aria-label="Supplements and medications"><div class="row" style="justify-content:space-between;align-items:baseline"><h3>Stack</h3><span class="small muted">${done} of ${xs.length} done · <button class="linkbtn" data-tab="stack">Open</button></span></div>
+    <div class="row schips">${xs.map(x=>{const n=dosesOn(x.id,day), due=dosesDue(x), ok=n>=due;
+      return `<button class="chip" data-dosecycle="${x.id}" aria-pressed="${ok}" title="${esc(doseText(x))}">${ok?'✓ ':''}${esc(x.name)}${due>1?` <span class="n">${n}/${due}</span>`:''}</button>`}).join('')}</div></section>`;
+}
+
+/* The item editor */
+function newStackDraft(kind='supp'){return{kind,name:'',brand:'',amt:1,unit:kind==='med'?'tablet':'capsule',times:1,sched:{type:'daily',days:[0,1,2,3,4,5,6],every:2},start:todayKey(),stop:'',notes:'',nut:[]}}
+function sheetStackItem(){
+  const x=sheet.draft, med=x.kind==='med', s=x.sched, notes=x.name?medNotes(x):[];
+  const nutOpts=k=>[...new Set(MICRO_OPTIONS.map(o=>o.g))].map(g=>`<optgroup label="${g}">${MICRO_OPTIONS.filter(o=>o.g===g&&o.k!=='water').map(o=>`<option value="${o.k}"${o.k===k?' selected':''}>${esc(o.n)}</option>`).join('')}</optgroup>`).join('');
+  return `<h2>${x.id?'Edit':'Add'} ${med?'medication':'supplement'}</h2>
+  <form id="stackForm" class="stack" autocomplete="off">
+    <div class="seg" role="group" aria-label="Kind"><button type="button" data-skind="supp" aria-pressed="${!med}">Supplement</button><button type="button" data-skind="med" aria-pressed="${med}">Medication</button></div>
+    ${!x.id&&!med&&INFO.presets.length?`<label class="field">Start from a common one<select id="stackPreset"><option value="">Pick one, or fill in below…</option>${INFO.presets.map(p=>`<option value="${esc(p.id)}"${x.preset===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`:''}
+    <div class="form sform">
+      <label class="field wide">Name<input name="name" required value="${esc(x.name)}" placeholder="${med?'e.g. Levothyroxine 50 mcg':'e.g. Vitamin D3'}"></label>
+      <label class="field wide">Brand <span class="muted">(optional)</span><input name="brand" value="${esc(x.brand)}"></label>
+      <label class="field">Dose<input name="amt" type="number" inputmode="decimal" step="any" min="0" value="${x.amt??''}"></label>
+      <label class="field">Unit<input name="unit" list="stackUnits" value="${esc(x.unit)}"></label>
+      <label class="field">Times a day<select name="times">${[1,2,3,4].map(n=>`<option${+x.times===n?' selected':''}>${n}</option>`).join('')}</select></label>
+      <label class="field">How often<select name="stype" id="stackType">${[['daily','Every day'],['days','Certain days'],['every','Every few days'],['asneeded','As needed']].map(([v,l])=>`<option value="${v}"${s.type===v?' selected':''}>${l}</option>`).join('')}</select></label>
+    </div>
+    <datalist id="stackUnits">${STACK_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>
+    ${s.type==='days'?`<div class="row sdays" role="group" aria-label="Days">${WEEKDAYS.map((w,i)=>`<label class="small"><input type="checkbox" name="sday" value="${i}"${(s.days||[]).includes(i)?' checked':''}> ${w}</label>`).join('')}</div>`:''}
+    ${s.type==='every'?`<label class="field" style="max-width:180px">Every how many days<input name="every" type="number" inputmode="numeric" min="2" max="60" value="${s.every||2}"></label>`:''}
+    <div class="form sform">
+      <label class="field">Started<input type="date" name="start" value="${esc(x.start||'')}"></label>
+      <label class="field">Stopped <span class="muted">(optional)</span><input type="date" name="stop" value="${esc(x.stop||'')}"></label>
+    </div>
+    <div class="stack" style="gap:6px"><h3>Each dose gives</h3>
+      <p class="small muted">From the label's Supplement Facts, for one dose as above. These count toward your nutrient totals on the days you tick it.</p>
+      ${x.nut.map((v,i)=>`<div class="snut"><select name="nk${i}" data-snutk="${i}" aria-label="Nutrient">${nutOpts(v.k)}</select>
+        <input name="nv${i}" type="number" inputmode="decimal" step="any" min="0" value="${v.v??''}" aria-label="Amount">
+        <select name="nu${i}" aria-label="Unit">${nutUnits(v.k).map(u=>`<option${(v.u||NUT[v.k].u)===u?' selected':''}>${u}</option>`).join('')}</select>
+        <button type="button" class="btn sm ghost" data-snutrm="${i}" aria-label="Remove ${esc(NUT[v.k].n)}">×</button></div>`).join('')}
+      <div class="row"><button type="button" class="btn sm" data-act="snutAdd">+ Nutrient</button></div>
+    </div>
+    <label class="field">Notes <span class="muted">(why you take it, timing, who prescribed it)</span><textarea name="notes" rows="2">${esc(x.notes)}</textarea></label>
+    ${notes.length?`<div class="banner"><p class="small"><b>General notes for this name</b></p><ul class="small">${notes.map(m=>medNoteHtml(m)).join('')}</ul></div>`:''}
+    <div class="row"><button class="btn primary" type="submit">Save</button>${x.id?`<button type="button" class="btn ghost" data-stackstop="${x.id}">${x.stop?'Restart today':'Stop today'}</button><button type="button" class="btn ghost danger" data-stackrm="${x.id}">Remove</button>`:''}</div>
+    ${healthNote()}
+  </form>`;
+}
+function readStackForm(){
+  const f=document.getElementById('stackForm'); if(!f||!sheet||!sheet.draft) return;
+  const x=sheet.draft, v=n=>f.elements[n]?f.elements[n].value:undefined;
+  x.name=String(v('name')||'').trim(); x.brand=String(v('brand')||'').trim(); x.amt=num(v('amt')); x.unit=String(v('unit')||'').trim();
+  x.times=+v('times')||1; x.notes=String(v('notes')||'').trim(); x.start=v('start')||''; x.stop=v('stop')||'';
+  x.sched={...x.sched,type:v('stype')||'daily'};
+  if(f.elements.sday) x.sched.days=[...f.querySelectorAll('[name=sday]:checked')].map(c=>+c.value);
+  if(f.elements.every) x.sched.every=Math.max(2,Math.round(num(v('every'))||2));
+  x.nut=x.nut.map((r,i)=>{const k=v('nk'+i)||r.k, u=v('nu'+i); return {k,v:num(v('nv'+i)),u:nutUnits(k).includes(u)?u:NUT[k].u}});
+}
+function saveStackItem(){
+  readStackForm(); const x=sheet.draft;
+  if(!x.name){toast('Give it a name.');return false}
+  if(x.stop&&x.start&&x.stop<x.start){toast('It can’t stop before it starts.');return false}
+  if(x.sched.type==='days'&&!(x.sched.days||[]).length){toast('Pick at least one day.');return false}
+  const old=x.id&&stackById(x.id);
+  const rec={...(old||{}),id:old?old.id:'s'+uid6(),kind:x.kind==='med'?'med':'supp',name:x.name,brand:x.brand,amt:x.amt>0?x.amt:null,unit:x.unit,
+    times:dosesDue(x),sched:{type:x.sched.type,...(x.sched.type==='days'?{days:x.sched.days}:{}),...(x.sched.type==='every'?{every:x.sched.every}:{})},
+    start:x.start||todayKey(),stop:x.stop||'',notes:x.notes,nut:x.nut.filter(r=>NUT[r.k]&&r.v>0).map(({k,v,u})=>({k,v,u})),...(x.preset?{preset:x.preset}:{})};
+  putRecord('stack',rec); toast(old?'Saved':`Added ${rec.name}`); return true;
+}
+function applyPreset(id){
+  const p=INFO.presets.find(x=>x.id===id), x=sheet.draft; if(!p) return;
+  readStackForm(); x.preset=p.id; x.name=p.name; x.amt=p.amt??1; x.unit=p.unit||x.unit;
+  x.nut=(p.nut||[]).filter(r=>NUT[r.k]).map(r=>({k:r.k,v:r.v,u:nutUnits(r.k).includes(r.u)?r.u:NUT[r.k].u}));
+}
+
+/* ---------------- Nutrients page ---------------- */
+// Every nutrient with a Daily Value (REC) or one you set on Today, averaged over the complete days you logged (today joins
+// tomorrow). Days marked as missing data are left out. Supplements you ticked count unless you switch to food only; upper
+// limits always count them, since that's where most excess comes from. A nutrient is only called low once the food you
+// logged mostly says how much of it there was: an unknown counts as nothing, so patchy data would look like a shortfall.
+const NUTRI_DAYS=90, NUTRI_MIN_DAYS=7, NUTRI_LOW=0.7, NUTRI_UNDER=0.9, NUTRI_COVER=0.6;
+const nutriKeys=()=>NUTRIENTS.map(x=>x.k).filter(k=>REC[k]||state.settings.micros.some(c=>c.k===k&&c.v>0));
+function nutriTarget(k){
+  const c=state.settings.micros.find(x=>x.k===k), kind=c?c.kind:MICRO_CEILING.has(k)?'ceiling':'floor';
+  return {v:c?microLimit(c):REC[k]||null,kind,own:!!(c&&c.v>0)};
+}
+// NUTRI (declared with MODEL): the day rows, kept until the data changes or the day turns
+function nutriRows(){
+  if(NUTRI&&NUTRI.at===todayKey()) return NUTRI.rows;
+  const today=todayKey(), days=[]; for(let i=NUTRI_DAYS;i>=1;i--) days.push(addDays(today,-i));
+  const set=new Set(days), ents=new Map(), doses=new Map(), skips=skipDays(), foods=new Map(state.foods.map(f=>[f.id,f])), keys=nutriKeys();
+  const push=(m,k,v)=>{const a=m.get(k); a?a.push(v):m.set(k,[v])};
+  for(const e of state.entries) if(set.has(e.date)) push(ents,e.date,e);
+  for(const r of state.doses) if(set.has(r.date)&&r.n>0) push(doses,r.date,r);
+  const rows=days.map(d=>{
+    const es=ents.get(d)||[], food={}, known={}, supp={}; let kcal=0;
+    for(const e of es){
+      const kc=Math.max(0,Number(e.kcal)||0), f=e.foodId&&foods.get(e.foodId); kcal+=kc;
+      for(const k of keys){const v=entryNut(e,k); if(v) food[k]=(food[k]||0)+v;
+        if(v||(e.more&&k in e.more)||(f&&f.per100&&k in f.per100)) known[k]=(known[k]||0)+kc}
+    }
+    for(const r of doses.get(d)||[]){const x=stackById(r.item); if(!x) continue; for(const v of x.nut||[]){const a=doseNut(v); if(a) supp[v.k]=(supp[v.k]||0)+a*r.n}}
+    return {d,logged:es.length>0&&!skips.has(d),food,supp,known,kcal,es};
+  });
+  NUTRI={at:today,rows};
+  return rows;
+}
+const nutriFoodOnly=()=>!!state.settings.nutriFoodOnly;
+function nutriStats(k,rows=nutriRows(),foodOnly=nutriFoodOnly()){
+  const val=r=>(r.food[k]||0)+(foodOnly?0:(r.supp[k]||0)), tot=r=>(r.food[k]||0)+(r.supp[k]||0);
+  const last=n=>rows.slice(-n).filter(r=>r.logged), mean=(a,f=val)=>a.length?a.reduce((s,r)=>s+f(r),0)/a.length:null;
+  const w1=last(7), w2=rows.slice(-14,-7).filter(r=>r.logged), d14=last(14), d30=last(30), d90=last(90);
+  const kc=d30.reduce((s,r)=>s+r.kcal,0), cover=kc>0?d30.reduce((s,r)=>s+(r.known[k]||0),0)/kc:0;
+  const t=nutriTarget(k), info=INFO.nutrients[k], ul=info&&info.ul||null, ulScope=info&&info.ulScope||'total';
+  const ulVal=r=>ulScope==='total'?tot(r):(r.supp[k]||0);
+  const s={k,t,n14:d14.length,n30:d30.length,a7:mean(w1),a30:mean(d30),a90:mean(d90),aw1:mean(w1),aw2:mean(w2),a14:mean(d14),
+    supp30:mean(d30,r=>r.supp[k]||0),cover,ul,ulScope,ul14:mean(d14,ulVal),ulDays:ul?d14.filter(r=>ulVal(r)>ul).length:0};
+  const pct=v=>t.v>0&&v!=null?v/t.v:null; s.p7=pct(s.a7); s.p30=pct(s.a30); s.p14=pct(s.a14);
+  const suppMost=s.supp30>0&&t.v>0&&s.supp30>=0.5*t.v&&!foodOnly;
+  if(ul&&s.ul14!=null&&s.ul14>ul) s.st='high';
+  else if(s.n30&&s.cover===0&&!(s.supp30>0)) s.st='none';
+  else if(s.n14<NUTRI_MIN_DAYS||!t.v) s.st='few';
+  else if(t.kind==='ceiling') s.st=s.p14>1?'over':s.cover<NUTRI_COVER&&s.p14<0.5?'patchy':'ok';
+  else if(s.cover<NUTRI_COVER&&!suppMost&&s.p14<NUTRI_UNDER) s.st='patchy';
+  else if(w1.length>=3&&w2.length>=3&&pct(s.aw1)<NUTRI_LOW&&pct(s.aw2)<NUTRI_LOW) s.st='low';
+  else if(s.p14<NUTRI_UNDER) s.st='under';
+  else s.st='ok';
+  return s;
+}
+const NUTRI_ORDER={low:0,high:1,over:2,under:3,patchy:4,ok:5,few:6,none:7};
+const NUTRI_PILL={low:['bad','Likely low'],high:['bad','Over upper limit'],over:['warn','Over your limit'],under:['warn','A bit under'],
+  patchy:['','Patchy data'],ok:['ok','On track'],few:['','Too few days'],none:['','No data']};
+const pctText=p=>p==null?'–':`${Math.round(100*p)}%`;
+function nutriSpark(k,rows,t,foodOnly){
+  const r=rows.slice(-30), W=120, H=30, vals=r.map(x=>x.logged?(x.food[k]||0)+(foodOnly?0:(x.supp[k]||0)):null);
+  const max=Math.max(t||0,...vals.filter(v=>v!=null),1)*1.1, x=i=>(i*(W-4)/29+2).toFixed(1), y=v=>(H-2-v*(H-4)/max).toFixed(1);
+  const bars=vals.map((v,i)=>v==null?'':`<rect x="${(+x(i)-1.4).toFixed(1)}" y="${y(v)}" width="2.8" height="${Math.max(0.5,(H-2)-+y(v)).toFixed(1)}"/>`).join('');
+  const label=`${NUT[k].n}, the last 30 days`;
+  return `<svg class="nspark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}"><title>${label}</title>
+    <line class="base" x1="2" x2="${W-2}" y1="${H-2}" y2="${H-2}"/>${bars}${t?`<line class="tgt" x1="2" x2="${W-2}" y1="${y(t)}" y2="${y(t)}"/>`:''}</svg>`;
+}
+const openTips=new Set();
+function nutriTip(k){
+  const i=INFO.nutrients[k]; if(!i) return '';
+  return `<div class="ntip" id="tip-${k}"${openTips.has(k)?'':' hidden'}><p><b>What it does.</b> ${esc(i.does)}</p>
+    <p><b>Good sources.</b> ${esc((i.sources||[]).join(' · '))}</p><p><b>Too little.</b> ${esc(i.low)}</p><p><b>Too much.</b> ${esc(i.high)}${i.ul?` <span class="muted">Upper limit ${fmtNut(i.ul)} ${NUT[k].u}/day${i.ulScope==='supplements'?' from supplements':i.ulScope==='preformed'?' as retinol':''}.</span>`:''}</p></div>`;
+}
+function nutriCard(s,rows,foodOnly){
+  const k=s.k, x=NUT[k], [pc,pl]=NUTRI_PILL[s.st], i=INFO.nutrients[k], ceil=s.t.kind==='ceiling';
+  const meds=stackMedsFor(k);
+  const fill=s.p30==null?0:Math.min(100,100*s.p30);
+  return `<article class="ncard st-${s.st}">
+    <div class="nhead"><button class="nname" data-nutopen="${k}">${esc(x.n)}</button>
+      ${i?`<button class="ninfo" data-ntip="${k}" aria-expanded="${openTips.has(k)}" aria-controls="tip-${k}" aria-label="About ${esc(x.n)}" title="${esc(i.does)}">i</button>`:''}
+      <span class="pill ${pc}">${pl}</span></div>
+    <div class="nnums"><span><small>7 days</small><b>${pctText(s.p7)}</b></span><span><small>30 days</small><b>${pctText(s.p30)}</b></span>${nutriSpark(k,rows,s.t.v,foodOnly)}</div>
+    <div class="meter${ceil?' ceil':''}" role="img" aria-label="${esc(x.n)}: ${pctText(s.p30)} of ${ceil?'the limit':'target'} over 30 days"><i style="width:${fill}%"></i></div>
+    <p class="small muted nline">${s.a30==null?'Nothing logged in the last 30 days':`${fmtNut(s.a30)} ${x.u}/day of ${s.t.v?`${fmtNut(s.t.v)} ${x.u}${ceil?' max':''}`:'no target'}`}${s.supp30>0&&!foodOnly?` · 💊 ${fmtNut(s.supp30)} from your stack`:''}${s.n30&&s.cover<NUTRI_COVER?` · only ${Math.round(100*s.cover)}% of calories report it`:''}${s.st==='high'?` · <b>${fmtNut(s.ul14)} ${x.u}/day${s.ulScope==='total'?'':' from supplements'} vs the ${fmtNut(s.ul)} ${x.u} upper limit</b>`:s.ulDays?` · ${s.ulDays} day${s.ulDays===1?'':'s'} over the upper limit`:''}${meds.length?` · ⚠ ${esc(andList([...new Set(meds.map(m=>m.x.name))]))}`:''}</p>
+    ${nutriTip(k)}
+  </article>`;
+}
+function viewNutrients(){
+  const rows=nutriRows(), foodOnly=nutriFoodOnly(), logged=rows.slice(-30).filter(r=>r.logged).length;
+  const all=nutriKeys().map(k=>nutriStats(k,rows,foodOnly)).sort((a,b)=>NUTRI_ORDER[a.st]-NUTRI_ORDER[b.st]||(a.p14??9)-(b.p14??9));
+  const by=st=>all.filter(s=>s.st===st).map(s=>NUT[s.k].n);
+  const low=by('low'), high=by('high'), over=by('over');
+  return `<div class="stack">
+    <div class="row" style="justify-content:space-between"><h2>Nutrients</h2>
+      <div class="seg" role="group" aria-label="Count"><button data-nutsrc="all" aria-pressed="${!foodOnly}">Food + stack</button><button data-nutsrc="food" aria-pressed="${foodOnly}">Food only</button></div></div>
+    ${logged?`<section class="banner nsum"><p>${low.length?`<b>Likely low:</b> ${esc(andList(low))}. `:''}${high.length?`<b>Over the upper limit:</b> ${esc(andList(high))}. `:''}${over.length?`<b>Over your limit:</b> ${esc(andList(over))}. `:''}${!low.length&&!high.length&&!over.length?'<b>Nothing stands out.</b> ':''}
+      <span class="muted">Averages of the ${logged} day${logged===1?'':'s'} you logged in the last 30, against ${state.settings.micros.some(c=>c.v>0)?'your own targets where set and ':''}FDA Daily Values. Today counts from tomorrow. Tap a nutrient for its trend and foods that help.</span></p></section>
+      <div class="ncards">${all.filter(s=>s.st!=='none').map(s=>nutriCard(s,rows,foodOnly)).join('')}</div>
+      ${by('none').length?`<p class="small muted"><b>Not reported by the foods you log:</b> ${esc(andList(by('none')))}. Foods from USDA usually list these; many labels and quick adds don’t.</p>`:''}`
+    :`<p class="empty">Log a few days of food to see how your vitamins and minerals add up.</p>`}
+    ${healthNote()}
+  </div>`;
+}
+// Your usual foods and recipes ranked by how much of the nutrient their usual portion brings
+function nutriFoods(k,n=4){
+  const sc=usageScores(), top=Math.max(...sc.values(),1), t=nutriTarget(k).v||REC[k]||1, out=[];
+  for(const [key,score] of sc){
+    if(score<0.1) continue; const r=key[0]==='r', item=r?recipeById(key.slice(2)):foodById(key.slice(2)); if(!item) continue;
+    let amt=0,kcal=0,lbl;
+    if(r){const s=item.lastServings||1, f=s/(item.servings||1); lbl=servingsText(s);
+      for(const it of item.items){const fd=foodById(it.foodId); if(!fd) continue; const nn=nutrientsFor(fd,baseAmount(fd,it.qty*f,it.unit)); amt+=nn[k]||0; kcal+=nn.kcal||0}}
+    else{const p=defaultPortion(item), nn=nutrientsFor(item,baseAmount(item,p.qty,p.unit)); amt=nn[k]||0; kcal=nn.kcal||0; lbl=portionText(item,p)}
+    if(!(amt>=0.05*t)) continue;
+    out.push({key,r,item,amt,kcal,lbl,rank:(amt/t)*(0.6+0.4*Math.sqrt(score/top))});
+  }
+  return out.sort((a,b)=>b.rank-a.rank).slice(0,n);
+}
+function nutriChart(k,rows,s,foodOnly){
+  const W=600, H=170, L=6, R=6, T=10, B=20, n=rows.length, bw=(W-L-R)/n;
+  const v=rows.map(r=>r.logged?{f:r.food[k]||0,s:r.supp[k]||0}:null), shown=x=>x.f+(foodOnly?0:x.s);
+  const ulLine=s.ul&&s.ulScope==='total'?s.ul:null;
+  const max=Math.max(s.t.v||0,ulLine&&ulLine<3*(s.t.v||ulLine)?ulLine:0,...v.filter(Boolean).map(shown),1)*1.08, y=a=>T+(H-T-B)*(1-a/max);
+  const avg=rows.map((_,i)=>{const w=v.slice(Math.max(0,i-6),i+1).filter(Boolean); return w.length>=3?w.reduce((a,x)=>a+shown(x),0)/w.length:null});
+  const path=avg.map((a,i)=>a==null?null:`${(L+bw*(i+0.5)).toFixed(1)},${y(a).toFixed(1)}`).reduce((p,c)=>{if(c==null){p.push([]);}else p[p.length-1].push(c); return p},[[]]).filter(a=>a.length>1);
+  const bars=v.map((x,i)=>{if(!x) return `<rect class="nd" x="${(L+bw*i+0.5).toFixed(1)}" y="${H-B-2}" width="${Math.max(1,bw-1).toFixed(1)}" height="2"/>`;
+    const fx=y(x.f), sx=foodOnly?fx:y(x.f+x.s);
+    return `<rect class="bf" x="${(L+bw*i+0.5).toFixed(1)}" y="${fx.toFixed(1)}" width="${Math.max(1,bw-1).toFixed(1)}" height="${(H-B-fx).toFixed(1)}"/>${!foodOnly&&x.s?`<rect class="bs" x="${(L+bw*i+0.5).toFixed(1)}" y="${sx.toFixed(1)}" width="${Math.max(1,bw-1).toFixed(1)}" height="${(fx-sx).toFixed(1)}"/>`:''}`}).join('');
+  const hline=(val,cls)=>val&&val<max?`<line class="${cls}" x1="${L}" x2="${W-R}" y1="${y(val).toFixed(1)}" y2="${y(val).toFixed(1)}"/>`:'';
+  const lab=i=>`<text x="${(L+bw*(i+0.5)).toFixed(1)}" y="${H-5}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}">${esc(shortDate(rows[i].d))}</text>`;
+  return `<svg class="nchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(NUT[k].n)} each day over the last ${n} days, with the 7-day average"><title>${esc(NUT[k].n)}, last ${n} days</title>
+    ${bars}${hline(s.t.v,'tgt')}${hline(ulLine,'ul')}${path.map(p=>`<polyline points="${p.join(' ')}"/>`).join('')}${lab(0)}${lab(Math.floor(n/2))}${lab(n-1)}</svg>
+    <div class="legend"><span><i class="sw bf"></i>Food</span>${foodOnly?'':'<span><i class="sw bs"></i>Stack</span>'}<span><i class="sw ln"></i>7-day average</span>${s.t.v?`<span><i class="sw tg"></i>${s.t.kind==='ceiling'?'Limit':'Target'}</span>`:''}${ulLine&&ulLine<max?'<span><i class="sw ulk"></i>Upper limit</span>':''}</div>`;
+}
+function sheetNutrient(){
+  const k=sheet.k, x=NUT[k], rows=nutriRows(), foodOnly=nutriFoodOnly(), s=nutriStats(k,rows,foodOnly), i=INFO.nutrients[k], [pc,pl]=NUTRI_PILL[s.st];
+  const d30=rows.slice(-30).filter(r=>r.logged), src=new Map();
+  for(const r of d30) for(const e of r.es){const v=entryNut(e,k); if(v>0){const nm=e.recipe?e.recipe.name:e.name; src.set(nm,(src.get(nm)||0)+v)}}
+  const stackSrc=new Map(); if(!foodOnly) for(const r of d30) for(const dr of state.doses.filter(z=>z.date===r.d&&z.n>0)){const it=stackById(dr.item); if(!it) continue; const a=(it.nut||[]).filter(v=>v.k===k).reduce((p,v)=>p+doseNut(v),0)*dr.n; if(a>0) stackSrc.set('💊 '+it.name,(stackSrc.get('💊 '+it.name)||0)+a)}
+  const all=[...src,...stackSrc].sort((a,b)=>b[1]-a[1]), totAll=all.reduce((a,[,v])=>a+v,0), topSrc=all.slice(0,6);
+  const picks=s.t.kind==='ceiling'?[]:nutriFoods(k), meds=stackMedsFor(k), u=x.u;
+  const statRow=(l,a,p)=>`<span>${l}</span><b>${a==null?'–':fmtNut(a)+' '+u}</b><span>${pctText(p)}</span>`;
+  return `<h2>${esc(x.n)}</h2>
+    <p class="row" style="gap:8px"><span class="pill ${pc}">${pl}</span><span class="small muted">${s.t.v?`${s.t.kind==='ceiling'?'Limit':'Target'} ${fmtNut(s.t.v)} ${u}/day${s.t.own?' (yours)':' (FDA Daily Value)'}`:'No daily target'}${s.ul?` · upper limit ${fmtNut(s.ul)} ${u}${s.ulScope==='supplements'?' from supplements':s.ulScope==='preformed'?' as retinol':''}`:''}</span></p>
+    ${i?`<p>${esc(i.does)}</p>`:''}
+    ${nutriChart(k,rows,s,foodOnly)}
+    <div class="cmp nstats"><span></span><span class="small muted">Average</span><span class="small muted">of ${s.t.kind==='ceiling'?'limit':'target'}</span>
+      ${statRow('Last 7 days',s.a7,s.p7)}${statRow('Last 30 days',s.a30,s.p30)}${statRow('Last 90 days',s.a90,s.t.v&&s.a90!=null?s.a90/s.t.v:null)}</div>
+    <p class="small muted">${s.n30} logged day${s.n30===1?'':'s'} in the last 30${s.n30?`; ${Math.round(100*s.cover)}% of their calories came from foods that report ${esc(x.n)}`:''}.${s.cover<NUTRI_COVER&&s.n30?' Foods without it count as none, so the real number is likely higher.':''}${s.supp30>0?` Your stack adds ${fmtNut(s.supp30)} ${u} a day on average${foodOnly?' (not counted: food only)':''}.`:''}</p>
+    ${topSrc.length?`<h3>Where yours comes from</h3><div class="nsrc">${topSrc.map(([nm,v])=>`<span>${esc(nm)}</span><span class="small muted">${Math.round(100*v/totAll)}%</span>`).join('')}</div>`:''}
+    ${picks.length?`<h3>Your usual foods with the most</h3><div class="tiles">${picks.map(p=>{const at=p.r?`data-todayrecipe="${p.item.id}"`:`data-todayfood="${p.item.id}"`;
+      return `<div class="tile"><button class="tpick" ${p.r?`data-pickrecipe="${p.item.id}"`:`data-pickfood="${p.item.id}"`}><span class="tn">${esc(p.item.name)}</span><span class="tq">${esc(p.lbl)} · <b>${fmt(p.kcal)}</b> kcal</span><span class="tm">${fmtNut(p.amt)} ${u}${s.t.v?` · ${Math.round(100*p.amt/s.t.v)}% of target`:''}</span></button><button class="tadd" ${at} aria-label="Add ${esc(p.lbl)} of ${esc(p.item.name)} to today">+</button></div>`}).join('')}</div>`:''}
+    ${i?`<h3>Good sources</h3><p class="small">${esc((i.sources||[]).join(' · '))}</p>
+      <h3>Too little</h3><p class="small">${esc(i.low)}</p><h3>Too much</h3><p class="small">${esc(i.high)}</p>${i.why?`<p class="small muted">${esc(i.why)}</p>`:''}`:''}
+    ${meds.length?`<h3>Your medications</h3><ul class="small">${meds.map(({x:it,m})=>medNoteHtml(m,it)).join('')}</ul>`:''}
+    ${healthNote()}`;
+}
+
 /* ---------------- MacroFactor import ---------------- */
 // Reads MacroFactor's .xlsx export in the browser (SheetJS from cdnjs); nothing leaves the device.
 // Daily totals become one entry per day, scale weights become weigh-ins, custom foods and favorites join My foods.
@@ -3682,7 +4117,7 @@ function renderSheet(){
   const h=document.getElementById('sheetHost');
   if(!sheet){h.innerHTML='';return}
   const body={food:sheetFood,quick:sheetQuick,editFood:sheetEditFood,scan:sheetScan,goal:sheetGoal,import:sheetImport,
-    recipe:sheetRecipe,editRecipe:sheetEditRecipe,saveRecipe:sheetSaveRecipe,move:sheetMove,copyDay:sheetCopyDay,say:sheetSay,skip:sheetSkip}[sheet.type]();
+    recipe:sheetRecipe,editRecipe:sheetEditRecipe,saveRecipe:sheetSaveRecipe,move:sheetMove,copyDay:sheetCopyDay,say:sheetSay,skip:sheetSkip,nutrient:sheetNutrient,stackItem:sheetStackItem}[sheet.type]();
   h.innerHTML=`<div class="scrim" data-close="1"></div><div class="drawer" role="dialog" aria-modal="true"><button class="x" data-close="1" aria-label="Close">×</button>${body}</div>`;
   const first=h.querySelector('#pQty,#quickAdd input,#foodForm input,#gTarget,#rQty,#saveRecipeForm input');
   if(first) first.focus({preventScroll:true});
@@ -4098,6 +4533,7 @@ document.addEventListener('submit',e=>{
     if(W.target===waterUsual()) W.target=null; touchSettings(); toast('Water saved'); render(); return}
   if(id==='skipForm'){const a=f.get('from'), b=f.get('to'); if(!a||!b){toast('Pick both dates.');return} const n=markSkipped(a,b);
     toast(n?`${n} day${n===1?'':'s'} marked as missing data`:'Those days were already marked'); if(sheet){sheet.from=a; sheet.to=b; renderSheet()} render(); return}
+  if(id==='stackForm'){if(saveStackItem()){closeSheet(); render()} return}
   if(id==='moveForm'){const d=f.get('date'); if(!d){toast('Pick a date.');return} doMove(d,f.get('time')||null); return}
   if(id==='portionForm'){
     const qty=num(f.get('qty')), r=withDef(sheet.food,f.get('unit')); if(!qty||qty<=0){toast('Enter an amount.');return}
@@ -4210,6 +4646,21 @@ document.addEventListener('click',async e=>{
   if(d.unset){const el=document.querySelector(`#targetsForm [name="v:${d.unset}"]`); if(el) el.value=''; readTargetsForm(); touchSettings(); toast('Back to the usual target'); render(); return}
   if(d.rmtrend){state.settings.trendMicros=state.settings.trendMicros.filter(k=>k!==d.rmtrend); touchSettings(); render(); return}
   if(d.rmmicro){readTargetsForm(); state.settings.micros=state.settings.micros.filter(c=>c.k!==d.rmmicro); touchSettings(); render(); return}
+  if(d.act==='stackAdd'){openSheet({type:'stackItem',draft:newStackDraft()});return}
+  if(d.stackedit){const x=stackById(d.stackedit); if(x) openSheet({type:'stackItem',draft:{...newStackDraft(x.kind),...JSON.parse(JSON.stringify(x)),sched:{...newStackDraft().sched,...(x.sched||{})},nut:(x.nut||[]).map(r=>({...r}))}}); return}
+  if(d.skind&&sheet&&sheet.draft){readStackForm(); const x=sheet.draft; if(x.unit===newStackDraft(x.kind).unit) x.unit=newStackDraft(d.skind).unit; x.kind=d.skind; renderSheet(); return}
+  if(d.act==='snutAdd'&&sheet&&sheet.draft){readStackForm(); const used=new Set(sheet.draft.nut.map(r=>r.k)), k=['vitD','magnesium','vitB12','iron','calcium','zinc','vitC','folate'].find(x=>!used.has(x))||'vitA';
+    sheet.draft.nut.push({k,v:null,u:NUT[k].u}); renderSheet(); const el=document.querySelector(`[name="nv${sheet.draft.nut.length-1}"]`); if(el) el.focus(); return}
+  if(d.snutrm!=null&&sheet&&sheet.draft){readStackForm(); sheet.draft.nut.splice(+d.snutrm,1); renderSheet(); return}
+  if(d.stackrm){const x=stackById(d.stackrm); dropRecord('stack',d.stackrm); toast(`Removed ${x?x.name:'it'}`); closeSheet(); render(); return}
+  if(d.stackstop){const x=stackById(d.stackstop); if(!x) return; const r={...x}; if(r.stop){r.stop=''; if(r.start>todayKey()) r.start=todayKey(); toast(`${r.name} is back on`)} else {r.stop=todayKey(); toast(`${r.name} stopped today. Its history stays.`)}
+    putRecord('stack',r); closeSheet(); render(); return}
+  if(d.dose){const [id,i]=d.dose.split(':'), x=stackById(id); if(!x) return; const n=dosesOn(id,day); setDoses(id,day,n>+i?+i:+i+1); render(); return}
+  if(d.doseadd){const [id,by]=d.doseadd.split(':'); setDoses(id,day,dosesOn(id,day)+(+by)); render(); return}
+  if(d.dosecycle){const x=stackById(d.dosecycle); if(!x) return; const n=dosesOn(x.id,day); setDoses(x.id,day,n>=dosesDue(x)?0:n+1); render(); return}
+  if(d.ntip){const k=d.ntip, on=!openTips.delete(k); if(on) openTips.add(k); t.setAttribute('aria-expanded',on); const el=document.getElementById('tip-'+k); if(el) el.hidden=!on; return}
+  if(d.nutopen){openSheet({type:'nutrient',k:d.nutopen}); return}
+  if(d.nutsrc){state.settings.nutriFoodOnly=d.nutsrc==='food'; touchSettings(); render(); return}
   if(d.day){day=addDays(day,+d.day);render();return}
   if(d.skipday){markSkipped(d.skipday,d.skipday); toast(`${dayLabel(d.skipday)} marked as missing data`); render(); return}
   if(d.skiprun||d.skipgaps){
@@ -4347,6 +4798,9 @@ document.addEventListener('change',async e=>{
   if(t.name==='pick'&&t.dataset.part!=null&&t.form){const kids=[...t.form.querySelectorAll(`[data-part="${t.dataset.part}"]`)], head=t.form.querySelector(`[data-copypart="${t.dataset.part}"]`);
     if(head){head.checked=kids.every(x=>x.checked); head.indeterminate=!head.checked&&kids.some(x=>x.checked)} return}
   if(t.id==='dayPick'&&t.value){day=t.value;render();return}
+  if(t.id==='stackPreset'&&sheet&&sheet.draft){if(t.value){applyPreset(t.value); renderSheet()} return}
+  if((t.id==='stackType'||t.dataset.snutk!=null)&&sheet&&sheet.draft){readStackForm(); renderSheet(); return}
+  if(t.id==='stackOnToday'){state.settings.stackOnToday=t.checked; touchSettings(); return}
   if(t.id==='addDay'&&t.value){day=t.value; adderWhenChanged(); return}
   if(t.id==='addTime'){addTime=t.value||null; const w=document.getElementById('adderWhen'); if(w&&!w.querySelector('[data-act="addNow"]')&&addTime) w.insertAdjacentHTML('beforeend','<button class="btn nav-btn" type="button" data-act="addNow" aria-label="Back to now" title="Back to now">↺</button>'); return}
   if(t.id==='rangeFrom'||t.id==='rangeTo'){rangeDates[t.id==='rangeFrom'?'from':'to']=t.value; try{sessionStorage.setItem('nh.rangeDates',JSON.stringify(rangeDates))}catch(_){} render(); return}
@@ -4392,7 +4846,7 @@ let renderedToday=todayKey();
 function render(){
   renderedToday=todayKey();
   document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab)));
-  const v={today:viewToday,weight:viewWeight,body:viewBody,trends:viewTrends,foods:viewFoods,settings:viewSettings}[tab]||viewToday;
+  const v={today:viewToday,weight:viewWeight,body:viewBody,trends:viewTrends,nutrients:viewNutrients,stack:viewStack,foods:viewFoods,settings:viewSettings}[tab]||viewToday;
   const m=document.getElementById('main');
   m.innerHTML=v(); m.classList.toggle('has-fab',tab==='today'&&!adder);
   if(tab==='trends') drawCharts();
@@ -4409,6 +4863,7 @@ if(launch){
   try{sessionStorage.setItem('nh.tab',tab)}catch(_){}
 }
 render();
+loadInfo();
 if(launch==='log') openAdder(true);
 if(launch==='scan'){openAdder(false); openSheet({type:'scan'})}
 if(launch==='weigh'){const w=document.querySelector('#weighForm [name=weight]'); if(w) w.focus()}

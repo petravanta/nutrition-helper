@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Nutrient guide",
+  "description": "What each nutrient does, where to get it, and what too little or too much looks like. Shown in the Nutrients page's info tips and detail drawer.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "key", "does", "sources", "low", "high", "ul", "ulScope"],
+    "properties": {
+      "id": {"type": "string", "pattern": "^[a-z0-9-]+$", "description": "Stable id, never renamed or reused."},
+      "key": {"type": "string", "description": "The nutrient's key in the app's NUTRIENTS catalog (index.html), e.g. vitB12. Amounts below are in that nutrient's catalog unit."},
+      "does": {"type": "string", "description": "One or two sentences on what it does in the body."},
+      "sources": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "Good food sources, richest first."},
+      "low": {"type": "string", "description": "Signs of too little, and who is most at risk."},
+      "high": {"type": "string", "description": "What too much does, and where excess usually comes from."},
+      "ul": {"type": ["number", "null"], "minimum": 0, "description": "Tolerable upper intake level for adults per day, in the catalog unit; null when none is set."},
+      "ulScope": {"type": "string", "enum": ["total", "supplements", "preformed"], "description": "What the upper limit counts: all intake, supplements only, or preformed vitamin A (retinol) only, which the app checks against supplements."},
+      "why": {"type": "string", "description": "Optional reason behind a non-obvious rule, shown in the detail drawer."}
+    }
+  }
+}

@@ -1,0 +1,23 @@
+# Validates data/*.json against data/schema/ and runs scripts/check-data.js. See petravanta/general STANDARDS.md, "Data, not code".
+name: Check data
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate against schemas
+        run: |
+          for f in nutrients med-interactions supplements; do
+            npx --yes ajv-cli@5 validate --spec=draft7 --strict=false -s data/schema/$f.schema.json -d data/$f.json
+          done
+      - name: Check ids and references
+        run: node scripts/check-data.js

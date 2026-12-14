@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Medication and nutrient notes",
+  "description": "General, well-established medication–nutrient interactions, matched by name against items on the Stack page. Education, not advice.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "name", "match", "nutrients", "effect", "note"],
+    "properties": {
+      "id": {"type": "string", "pattern": "^[a-z0-9-]+$", "description": "Stable id, never renamed or reused."},
+      "name": {"type": "string", "description": "The drug or drug class, as shown."},
+      "match": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9 -]+$"}, "minItems": 1, "description": "Lowercase generic and brand names; a Stack item whose name or brand contains one gets this note."},
+      "nutrients": {"type": "array", "items": {"type": "string"}, "description": "NUTRIENTS catalog keys this affects; the note also shows on those nutrients."},
+      "effect": {"type": "string", "enum": ["lowers", "raises", "timing", "steady", "avoid", "note"], "description": "lowers or raises levels, timing (take apart), steady (keep intake steady), avoid (a food to avoid), note (general)."},
+      "note": {"type": "string", "description": "One to three plain sentences."}
+    }
+  }
+}
