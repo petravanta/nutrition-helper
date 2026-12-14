@@ -3471,7 +3471,9 @@ function readStackForm(){
   x.sched={...x.sched,type:v('stype')||'daily'};
   if(f.elements.sday) x.sched.days=[...f.querySelectorAll('[name=sday]:checked')].map(c=>+c.value);
   if(f.elements.every) x.sched.every=Math.max(2,Math.round(num(v('every'))||2));
-  x.nut=x.nut.map((r,i)=>{const k=v('nk'+i)||r.k, u=v('nu'+i); return {k,v:num(v('nv'+i)),u:nutUnits(k).includes(u)?u:NUT[k].u}});
+  // A row switched to another nutrient starts in that nutrient's own unit, not the one the old nutrient had (mg for magnesium
+  // carried over to selenium read 12.5 µg as 12.5 mg)
+  x.nut=x.nut.map((r,i)=>{const k=v('nk'+i)||r.k, u=v('nu'+i); return {k,v:num(v('nv'+i)),u:k===r.k&&nutUnits(k).includes(u)?u:NUT[k].u}});
 }
 function saveStackItem(){
   readStackForm(); const x=sheet.draft;
