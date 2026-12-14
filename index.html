@@ -3446,9 +3446,13 @@ function sheetStackItem(){
     ${s.type==='every'?`<label class="field" style="max-width:180px">Every how many days<input name="every" type="number" inputmode="numeric" min="2" max="60" value="${s.every||2}"></label>`:''}
     <div class="form sform">
       <label class="field">Started<input type="date" name="start" value="${esc(x.start||'')}"></label>
-      ${x.id&&x.start&&x.start<todayKey()?`<label class="field">Dose changes apply from<input type="date" name="from" value="${esc(x.from||todayKey())}"></label>`:''}
       <label class="field">Stopped <span class="muted">(optional)</span><input type="date" name="stop" value="${esc(x.stop||'')}"></label>
     </div>
+    ${x.id&&x.start&&x.start<todayKey()?`<fieldset class="stack sscope" style="gap:4px;border:0;padding:0;margin:0"><legend class="small"><b>If you change the dose or what it contains</b></legend>
+      <label class="small"><input type="radio" name="scope" value="all"${x.scope!=='from'?' checked':''}> Fix it for every day (it was entered wrong)</label>
+      <label class="small row" style="gap:6px;align-items:center"><input type="radio" name="scope" value="from"${x.scope==='from'?' checked':''}> I really changed it from <input type="date" name="from" value="${esc(x.from||todayKey())}" style="width:auto" aria-label="Changed from"></label>
+      ${x.chain&&x.chain.length?`<p class="small muted">Earlier doses: ${x.chain.map(c=>esc(metaLine([`${shortDate(c.start)}–${shortDate(c.stop)}`,doseText(c),(c.nut||[]).map(v=>`${NUT[v.k]?NUT[v.k].n:v.k} ${fmtQty(+v.v)} ${v.u||''}`).join(', ')]))).join('; ')}. Fixing every day replaces them.</p>`:''}
+    </fieldset>`:''}
     <div class="stack" style="gap:6px"><h3>Each dose gives</h3>
       <p class="small muted">From the label's Supplement Facts, for one dose as above. These count toward your nutrient totals on the days you tick it.</p>
       ${x.nut.map((v,i)=>`<div class="snut"><select name="nk${i}" data-snutk="${i}" aria-label="Nutrient">${nutOpts(v.k)}</select>
@@ -3467,7 +3471,8 @@ function readStackForm(){
   const f=document.getElementById('stackForm'); if(!f||!sheet||!sheet.draft) return;
   const x=sheet.draft, v=n=>f.elements[n]?f.elements[n].value:undefined;
   x.name=String(v('name')||'').trim(); x.brand=String(v('brand')||'').trim(); x.amt=num(v('amt')); x.unit=String(v('unit')||'').trim();
-  x.times=+v('times')||1; x.notes=String(v('notes')||'').trim(); x.start=v('start')||''; x.stop=v('stop')||''; if(f.elements.from) x.from=v('from')||'';
+  x.times=+v('times')||1; x.notes=String(v('notes')||'').trim(); x.start=v('start')||''; x.stop=v('stop')||''; if(f.elements.from) x.from=v('from')||''; if(f.elements.scope) x.scope=(f.querySelector('[name=scope]:checked')||{}).value||'all';
+  if(f.elements.from&&document.activeElement===f.elements.from) x.scope='from';
   x.sched={...x.sched,type:v('stype')||'daily'};
   if(f.elements.sday) x.sched.days=[...f.querySelectorAll('[name=sday]:checked')].map(c=>+c.value);
   if(f.elements.every) x.sched.every=Math.max(2,Math.round(num(v('every'))||2));
@@ -3480,19 +3485,30 @@ function saveStackItem(){
   if(!x.name){toast('Give it a name.');return false}
   if(x.stop&&x.start&&x.stop<x.start){toast('It can’t stop before it starts.');return false}
   if(x.sched.type==='days'&&!(x.sched.days||[]).length){toast('Pick at least one day.');return false}
-  const old=x.id&&stackById(x.id);
+  const old=x.id&&stackById(x.id), chain=old?stackChain(old):[];
   const rec={...(old||{}),id:old?old.id:'s'+uid6(),kind:x.kind==='med'?'med':'supp',name:x.name,brand:x.brand,amt:x.amt>0?x.amt:null,unit:x.unit,
     times:dosesDue(x),sched:{type:x.sched.type,...(x.sched.type==='days'?{days:x.sched.days}:{}),...(x.sched.type==='every'?{every:x.sched.every}:{})},
     start:x.start||todayKey(),stop:x.stop||'',notes:x.notes,nut:x.nut.filter(r=>NUT[r.k]&&r.v>0).map(({k,v,u})=>({k,v,u})),...(x.preset?{preset:x.preset}:{})};
   // A changed dose or schedule from a later date keeps the old version for the days before it
   const doseKey=r=>JSON.stringify([r.amt,r.unit,r.times,r.sched,r.nut]);
-  if(old&&x.from&&x.from>old.start&&doseKey(old)!==doseKey(rec)&&(!old.stop||x.from<=old.stop)){
+  if(old&&x.scope==='from'&&x.from&&x.from>old.start&&doseKey(old)!==doseKey(rec)&&(!old.stop||x.from<=old.stop)){
     const nw={...rec,id:'s'+uid6(),start:x.from,prev:old.id}; delete nw.next;
     putRecord('stack',{...old,stop:addDays(x.from,-1),next:nw.id}); putRecord('stack',nw);
     toast(`Saved. The new dose counts from ${dayLabel(x.from).replace(/^(Today|Yesterday|Tomorrow)$/,s=>s.toLowerCase())}; days before keep the old one.`); return true;
   }
+  // A correction applies to every day: earlier versions of this item go, and this one covers their days
+  if(old&&x.scope!=='from'&&chain.length){
+    const ids=new Set(chain.map(c=>c.id));
+    for(const d of state.doses.filter(d=>ids.has(d.item))){dropRecord('doses',d.id); if(!stackById(rec.id)||!state.doses.some(e=>e.id===rec.id+'|'+d.date)) state.doses.push({...d,id:rec.id+'|'+d.date,item:rec.id,u:nowIso()})}
+    chain.forEach(c=>dropRecord('stack',c.id)); delete rec.prev;
+    if(!x.start||x.start===x.chainStart) rec.start=chain[0].start||rec.start;
+    putRecord('stack',rec); toast('Saved for every day'); return true;
+  }
   putRecord('stack',rec); toast(old?'Saved':`Added ${rec.name}`); return true;
 }
+// Earlier versions of an item (oldest first), left behind when a dose was changed from a date
+function stackChain(x){const out=[], seen=new Set([x.id]); let p=x.prev&&stackById(x.prev);
+  while(p&&!seen.has(p.id)){seen.add(p.id); out.unshift(p); p=p.prev&&stackById(p.prev)} return out}
 function applyPreset(id){
   const p=INFO.presets.find(x=>x.id===id), x=sheet.draft; if(!p) return;
   readStackForm(); x.preset=p.id; x.name=p.name; x.amt=p.amt??1; x.unit=p.unit||x.unit;
@@ -4690,12 +4706,13 @@ document.addEventListener('click',async e=>{
   if(d.rmtrend){state.settings.trendMicros=state.settings.trendMicros.filter(k=>k!==d.rmtrend); touchSettings(); render(); return}
   if(d.rmmicro){readTargetsForm(); state.settings.micros=state.settings.micros.filter(c=>c.k!==d.rmmicro); touchSettings(); render(); return}
   if(d.act==='stackAdd'){openSheet({type:'stackItem',draft:newStackDraft()});return}
-  if(d.stackedit){const x=stackById(d.stackedit); if(x) openSheet({type:'stackItem',draft:{...newStackDraft(x.kind),...JSON.parse(JSON.stringify(x)),sched:{...newStackDraft().sched,...(x.sched||{})},nut:(x.nut||[]).map(r=>({...r}))}}); return}
+  if(d.stackedit){const x=stackById(d.stackedit); if(!x) return; const chain=stackChain(x), cs=chain.length?chain[0].start:x.start;
+    openSheet({type:'stackItem',draft:{...newStackDraft(x.kind),...JSON.parse(JSON.stringify(x)),start:cs,chainStart:cs,chain,scope:'all',sched:{...newStackDraft().sched,...(x.sched||{})},nut:(x.nut||[]).map(r=>({...r}))}}); return}
   if(d.skind&&sheet&&sheet.draft){readStackForm(); const x=sheet.draft; if(x.unit===newStackDraft(x.kind).unit) x.unit=newStackDraft(d.skind).unit; x.kind=d.skind; renderSheet(); return}
   if(d.act==='snutAdd'&&sheet&&sheet.draft){readStackForm(); const used=new Set(sheet.draft.nut.map(r=>r.k)), k=['vitD','magnesium','vitB12','iron','calcium','zinc','vitC','folate'].find(x=>!used.has(x))||'vitA';
     sheet.draft.nut.push({k,v:null,u:NUT[k].u}); renderSheet(); const el=document.querySelector(`[name="nv${sheet.draft.nut.length-1}"]`); if(el) el.focus(); return}
   if(d.snutrm!=null&&sheet&&sheet.draft){readStackForm(); sheet.draft.nut.splice(+d.snutrm,1); renderSheet(); return}
-  if(d.stackrm){const x=stackById(d.stackrm); dropRecord('stack',d.stackrm); toast(`Removed ${x?x.name:'it'}`); closeSheet(); render(); return}
+  if(d.stackrm){const x=stackById(d.stackrm); if(x) stackChain(x).forEach(c=>dropRecord('stack',c.id)); dropRecord('stack',d.stackrm); toast(`Removed ${x?x.name:'it'}`); closeSheet(); render(); return}
   if(d.stackstop){const x=stackById(d.stackstop); if(!x) return; const r={...x}; if(r.stop){r.stop=''; if(r.start>todayKey()) r.start=todayKey(); toast(`${r.name} is back on`)} else {r.stop=todayKey(); toast(`${r.name} stopped today. Its history stays.`)}
     putRecord('stack',r); closeSheet(); render(); return}
   if(d.dose){const [id,i]=d.dose.split(':'), x=stackById(id); if(!x) return; const n=dosesOn(id,day); setDoses(id,day,n>+i?+i:+i+1); render(); return}
