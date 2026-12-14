@@ -3514,7 +3514,7 @@ function nutriRows(){
     const es=ents.get(d)||[], food={}, known={}, supp={}; let kcal=0;
     for(const e of es){
       const kc=Math.max(0,Number(e.kcal)||0), f=e.foodId&&foods.get(e.foodId); kcal+=kc;
-      for(const k of keys){const v=entryNut(e,k); if(v) food[k]=(food[k]||0)+v;
+      for(const k of keys){const v=entryNutNow(e,k,f); if(v) food[k]=(food[k]||0)+v;
         if(v||(e.more&&k in e.more)||(f&&f.per100&&k in f.per100)) known[k]=(known[k]||0)+kc}
     }
     for(const x of state.stack){const n=takenOn(x,doses.get(x.id+'|'+d),d); if(!(n>0)) continue; for(const v of x.nut||[]){const a=doseNut(v); if(a) supp[v.k]=(supp[v.k]||0)+a*n}}
@@ -3523,6 +3523,10 @@ function nutriRows(){
   NUTRI={at:today,rows};
   return rows;
 }
+// An entry keeps the nutrients its food had when logged. One it has none of picks up what the food says now, so adding a
+// nutrient to a food (caffeine to your coffee, say) fills in the days you already logged it.
+function entryNutNow(e,k,f){const v=entryNut(e,k); if(v||isMetric(k)||(e.more&&k in e.more)) return v;
+  f=f||(e.foodId&&foodById(e.foodId)); const p=f&&f.per100&&+f.per100[k]; return p>0&&e.amt>0?p*e.amt/100:0}
 const nutriFoodOnly=()=>!!state.settings.nutriFoodOnly;
 function nutriStats(k,rows=nutriRows(),foodOnly=nutriFoodOnly()){
   const val=r=>(r.food[k]||0)+(foodOnly?0:(r.supp[k]||0)), tot=r=>(r.food[k]||0)+(r.supp[k]||0);
@@ -3626,7 +3630,7 @@ function nutriChart(k,rows,s,foodOnly){
 function sheetNutrient(){
   const k=sheet.k, x=NUT[k], rows=nutriRows(), foodOnly=nutriFoodOnly(), s=nutriStats(k,rows,foodOnly), i=INFO.nutrients[k], [pc,pl]=NUTRI_PILL[s.st];
   const d30=rows.slice(-30).filter(r=>r.logged), src=new Map();
-  for(const r of d30) for(const e of r.es){const v=entryNut(e,k); if(v>0){const nm=e.recipe?e.recipe.name:e.name; src.set(nm,(src.get(nm)||0)+v)}}
+  for(const r of d30) for(const e of r.es){const v=entryNutNow(e,k); if(v>0){const nm=e.recipe?e.recipe.name:e.name; src.set(nm,(src.get(nm)||0)+v)}}
   const stackSrc=new Map(); if(!foodOnly) for(const r of d30) for(const it of state.stack){const a=(it.nut||[]).filter(v=>v.k===k).reduce((p,v)=>p+doseNut(v),0)*dosesOn(it.id,r.d); if(a>0) stackSrc.set('💊 '+it.name,(stackSrc.get('💊 '+it.name)||0)+a)}
   const all=[...src,...stackSrc].sort((a,b)=>b[1]-a[1]), totAll=all.reduce((a,[,v])=>a+v,0), topSrc=all.slice(0,6);
   const picks=s.t.kind==='ceiling'?[]:nutriFoods(k), meds=stackMedsFor(k), u=x.u;
@@ -4059,7 +4063,14 @@ function sheetSaveRecipe(){
 // The picked micros that aren't already one of the five metrics, for forms that take nutrition by hand
 const extraMicros=()=>state.settings.micros.filter(c=>!isMetric(c.k)).map(c=>NUT[c.k]);
 // The food form's fields beyond the five metrics: your chosen micros, plus whatever else a label photo had
-const foodFormNuts=()=>{const xs=extraMicros(); (sheet&&sheet.labelKeys||[]).forEach(k=>{if(!xs.some(x=>x.k===k)) xs.push(NUT[k])}); return xs};
+// The food editor shows your Today micros, anything read off a label, every catalog nutrient the food already has, and
+// any you add with "Add a nutrient" (sheet.addKeys), so nothing it knows is hidden and nothing is lost on save
+const foodFormNuts=()=>{const xs=extraMicros(), have=new Set(xs.map(x=>x.k)), per=(sheet&&sheet.food&&sheet.food.per100)||{};
+  const add=k=>{if(NUT[k]&&!isMetric(k)&&!have.has(k)){have.add(k); xs.push(NUT[k])}};
+  (sheet&&sheet.labelKeys||[]).forEach(add); NUTRIENTS.forEach(x=>{if(x.k in per) add(x.k)}); (sheet&&sheet.addKeys||[]).forEach(add); return xs};
+const nutField=(x,v,cls='')=>`<label class="field${cls}">${x.n} (${x.u})<input type="number" name="${x.k}" inputmode="decimal" step="any" min="0" value="${v}"></label>`;
+function addNutSelect(){const have=new Set(foodFormNuts().map(x=>x.k));
+  return `<label class="field wide" id="addNutWrap">Add a nutrient<select id="addFoodNut"><option value="">Pick one (caffeine, vitamins, minerals…)</option>${[...new Set(MICRO_OPTIONS.map(o=>o.g))].map(g=>`<optgroup label="${g}">${MICRO_OPTIONS.filter(o=>o.g===g&&!have.has(o.k)).map(o=>`<option value="${o.k}">${esc(o.n)} (${o.u})</option>`).join('')}</optgroup>`).join('')}</select></label>`}
 function sheetQuick(){
   const e=sheet.entryId&&state.entries.find(x=>x.id===sheet.entryId);
   return `<h2>${e?'Edit entry':'Quick add'}</h2>
@@ -4099,7 +4110,9 @@ function sheetEditFood(){
       <label class="field${lit('serving')}">Serving size<input type="number" name="samt" inputmode="decimal" step="any" min="0" value="${+fmtQty(sq)}" required></label>
       <label class="field">Unit<select name="sunit">${Object.keys(UNITS).map(u=>`<option value="${u}"${u===su?' selected':''}>${UNITS[u].n}</option>`).join('')}</select></label>
       ${METRICS.map(m=>`<label class="field${lit(m.k)}">${m.n} (${m.u})<input type="number" name="${m.k}" inputmode="decimal" step="any" min="0" value="${n[m.k]!=null?+fmtQty(n[m.k]):''}"${m.k==='kcal'?' required':''}></label>`).join('')}
-      ${foodFormNuts().map(x=>`<label class="field${lit(x.k)}">${x.n} (${x.u})<input type="number" name="${x.k}" inputmode="decimal" step="any" min="0" value="${n[x.k]!=null?+fmtQty(sig3(n[x.k])):''}"></label>`).join('')}
+      ${foodFormNuts().map(x=>nutField(x,n[x.k]!=null?+fmtQty(sig3(n[x.k])):'',lit(x.k))).join('')}
+      ${addNutSelect()}
+      <p class="small muted full">Amounts are for the serving above. Leave a box empty if the label doesn’t say.</p>
       <div class="row full"><button class="btn primary" type="submit">Save food</button></div>
     </form>`;
 }
@@ -4798,6 +4811,9 @@ document.addEventListener('change',async e=>{
   if(t.name==='pick'&&t.dataset.part!=null&&t.form){const kids=[...t.form.querySelectorAll(`[data-part="${t.dataset.part}"]`)], head=t.form.querySelector(`[data-copypart="${t.dataset.part}"]`);
     if(head){head.checked=kids.every(x=>x.checked); head.indeterminate=!head.checked&&kids.some(x=>x.checked)} return}
   if(t.id==='dayPick'&&t.value){day=t.value;render();return}
+  if(t.id==='addFoodNut'&&t.value&&sheet){const k=t.value; sheet.addKeys=[...(sheet.addKeys||[]),k];
+    document.getElementById('addNutWrap').insertAdjacentHTML('beforebegin',nutField(NUT[k],''));
+    t.querySelector(`option[value="${k}"]`).remove(); t.value=''; const el=document.querySelector(`#foodForm [name="${k}"]`); if(el) el.focus(); return}
   if(t.id==='stackPreset'&&sheet&&sheet.draft){if(t.value){applyPreset(t.value); renderSheet()} return}
   if((t.id==='stackType'||t.dataset.snutk!=null)&&sheet&&sheet.draft){readStackForm(); renderSheet(); return}
   if(t.id==='stackChips'){state.settings.stackChips=t.checked; touchSettings(); return}
