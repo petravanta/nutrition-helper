@@ -489,6 +489,11 @@ details summary{cursor:pointer}
 .ncard.st-low,.ncard.st-high{border-color:var(--danger)}
 .ncard.st-over,.ncard.st-under{border-left:3px solid var(--warn)}
 .ncard.st-few,.ncard.st-patchy{opacity:.85}
+.ncard.st-ack{opacity:.75}.st-ack .meter i{background:var(--muted)}
+.nwhy{margin:0;padding:6px 8px;border-radius:8px;background:var(--sunk)}.nwhy.real{box-shadow:inset 3px 0 0 var(--warn)}.nwhy.data{box-shadow:inset 3px 0 0 var(--line)}.nwhy.soft{box-shadow:inset 3px 0 0 var(--ok)}
+.nacts{display:flex;gap:14px;justify-content:flex-end}
+.nack{display:flex;flex-direction:column;gap:6px}.nack .acknote{width:100%;font-size:13px}
+.nsrcs[hidden]{display:none}.nsrcs{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px}.nsrcs .nbd{font-size:13px}
 .nhead{display:flex;align-items:center;gap:6px}
 .nname{background:none;border:0;padding:0;font:inherit;font-weight:700;font-size:15px;color:var(--ink);text-align:left;cursor:pointer;min-height:28px}
 .nname:hover{color:var(--accent);text-decoration:underline}
@@ -712,6 +717,7 @@ function defaultSettings(){return{
   mealHints:{off:[],shown:[]},
   stackChips:false,   // show the day's stack as chips on Today, for marking skips (see Stack)
   nutriFoodOnly:false,   // the Nutrients page leaves supplements out of its averages (upper limits still count them)
+  nutriAcks:{},   // {key:{at,p,st,note}}: flagged nutrients you judged fine, with the 2-week % and status when you did (see Nutrients page)
   earlySeen:'',   // the goal (startDate|targetKg) whose early-crossing note was put away (see earlyCross)
   gapsSeen:'',   // the last day with nothing logged that Today has asked about (see Missing data)   // foods often logged together: sets saved or turned down, and sets already prompted for   // start hours of the parts of the day the Foods page breaks usage into
   goal:null,   // {targetKg, ratePct (% body weight per week, negative to lose), startDate, startKg, proteinPerKg, fatPct}
@@ -755,6 +761,8 @@ function normalize(j){
   const added=new Set(s.settings.sitesAdded||(s.settings.torsoAdded?['torso']:[])); delete s.settings.torsoAdded;
   for(const k of ['torso','inseam','knuckles','foot','armlen','sleeve','shoulderw','neckwaist','waistankle','kneeL','kneeR']) if(!added.has(k)){if(Array.isArray(s.settings.measureSites)&&!s.settings.measureSites.includes(k)) s.settings.measureSites.push(k); added.add(k)}
   s.settings.sitesAdded=[...added];
+  const na0=s.settings.nutriAcks; s.settings.nutriAcks={};
+  if(na0&&typeof na0==='object') for(const k in na0){const a=na0[k]; if(a&&NUT[k]&&typeof a.p==='number') s.settings.nutriAcks[k]={at:String(a.at||''),p:a.p,st:String(a.st||''),note:String(a.note||'')}}
   const mh=s.settings.mealHints||{}; s.settings.mealHints={off:Array.isArray(mh.off)?mh.off:[],shown:Array.isArray(mh.shown)?mh.shown:[]};
   for(const k of [...LISTS,'deleted']) if(Array.isArray(j[k])) s[k]=j[k].filter(Boolean);
   return s;
@@ -3573,9 +3581,29 @@ function nutriStats(k,rows=nutriRows(),foodOnly=nutriFoodOnly()){
   else s.st='ok';
   return s;
 }
-const NUTRI_ORDER={low:0,high:1,over:2,under:3,patchy:4,ok:5,few:6,none:7};
+const NUTRI_ORDER={low:0,high:1,over:2,under:3,patchy:4,ack:5,ok:6,few:7,none:8};
+// Acknowledging: a flagged nutrient you've judged fine goes quiet until it gets materially worse than when you
+// acknowledged it (NUTRI_ACK_WORSE further from target on the 2-week average), or crosses a safe upper limit.
+const NUTRI_FLAGS=new Set(['low','high','over','under','patchy']), NUTRI_ACK_WORSE=0.15;
+function nutriAck(s){
+  const a=state.settings.nutriAcks[s.k]; if(!a||!NUTRI_FLAGS.has(s.st)) return null;
+  const worse=s.p14!=null&&(s.t.kind==='ceiling'?s.p14>a.p+NUTRI_ACK_WORSE:s.p14<a.p-NUTRI_ACK_WORSE)||s.st==='high'&&a.st!=='high';
+  return {...a,worse};
+}
+// How much a flag matters: a data gap (most of what you logged doesn't say), a soft target or legacy limit, or a real one.
+// The wording per nutrient lives in data/nutrients.json (flagKind, flagNote).
+function nutriWhy(s){
+  if(!NUTRI_FLAGS.has(s.st)) return null;
+  const i=INFO.nutrients[s.k]||{}, ceil=s.t.kind==='ceiling', note=i.flagNote||'';
+  if(s.st==='high') return {cls:'real',tag:'Over the safe upper limit.',text:`Usually from supplements. ${i.high||''}`.trim()};
+  if(s.st==='patchy'||!ceil&&s.cover<NUTRI_COVER) return {cls:'data',tag:'Likely a data gap.',text:`Only ${Math.round(100*s.cover)}% of the calories you logged say how much they have, and the rest count as none, so the real figure is probably higher.${i.flagKind==='soft'&&note?' '+note:''}`};
+  if(i.flagKind==='soft') return {cls:'soft',tag:ceil?'Soft limit.':'Generous target.',text:note};
+  if(i.flagKind==='real') return {cls:'real',tag:'Worth acting on.',text:note};
+  return {cls:'',tag:'',text:note};
+}
+const nutriSrcOpen=new Set(), nutriSrcWin={};
 const NUTRI_PILL={low:['bad','Likely low'],high:['bad','Over upper limit'],over:['warn','Over your limit'],under:['warn','A bit under'],
-  patchy:['','Patchy data'],ok:['ok','On track'],few:['','Too few days'],none:['','No data']};
+  patchy:['','Patchy data'],ack:['','Acknowledged'],ok:['ok','On track'],few:['','Too few days'],none:['','No data']};
 const pctText=p=>p==null?'–':`${Math.round(100*p)}%`;
 function nutriSpark(k,rows,t,foodOnly){
   const r=rows.slice(-30), W=120, H=30, vals=r.map(x=>x.logged?(x.food[k]||0)+(foodOnly?0:(x.supp[k]||0)):null);
@@ -3591,29 +3619,47 @@ function nutriTip(k){
   return `<div class="ntip" id="tip-${k}"${openTips.has(k)?'':' hidden'}><p><b>What it does.</b> ${esc(i.does)}</p>
     <p><b>Good sources.</b> ${esc((i.sources||[]).join(' · '))}</p><p><b>Too little.</b> ${esc(i.low)}</p><p><b>Too much.</b> ${esc(i.high)}${i.ul?` <span class="muted">Upper limit ${fmtNut(i.ul)} ${NUT[k].u}/day${i.ulScope==='supplements'?' from supplements':i.ulScope==='preformed'?' as retinol':''}.</span>`:''}</p></div>`;
 }
+// The foods (and stack items) bringing the most of a nutrient over the last 7 or 30 days, on the card itself
+function nutriSources(k,rows,foodOnly){
+  const w=nutriSrcWin[k]||7, b=nutriBreakdown(k,w,rows,foodOnly), u=NUT[k].u, top=b.list.slice(0,5);
+  return `<div class="nsrcs" id="src-${k}"${nutriSrcOpen.has(k)?'':' hidden'}>
+    <div class="row" style="justify-content:space-between;gap:8px"><div class="seg sm" role="group" aria-label="Period">${[7,30].map(n=>`<button data-nsw="${k}:${n}" aria-pressed="${w===n}">${n} days</button>`).join('')}</div>
+      ${b.tot?`<span class="small muted">${fmtNut(b.avg)} ${u}/day</span>`:''}</div>
+    ${!b.n||!b.tot?`<p class="small muted">${b.n?`Nothing you logged in this period reports ${esc(NUT[k].n)}.`:'No logged days in this period.'}</p>`:`
+    <div class="nbd">${top.map(x=>`<span class="nbn">${x.kind==='stack'?'💊 ':''}${esc(x.name)} <small class="muted">${x.nd}d</small></span><b>${fmtNut(x.avg)} ${u}</b><span>${Math.round(100*x.v/b.tot)}%<i class="nbbar ${x.kind==='stack'?'bs':'bf'}" style="width:${Math.max(2,Math.round(100*x.v/b.list[0].v))}%"></i></span>`).join('')}</div>
+    ${b.list.length>5?`<button class="linkbtn small" data-nutopen="${k}">Full breakdown (${b.list.length})</button>`:''}`}</div>`;
+}
 function nutriCard(s,rows,foodOnly){
-  const k=s.k, x=NUT[k], [pc,pl]=NUTRI_PILL[s.st], i=INFO.nutrients[k], ceil=s.t.kind==='ceiling';
-  const meds=stackMedsFor(k);
+  const k=s.k, x=NUT[k], ack=nutriAck(s), quiet=ack&&!ack.worse, st=quiet?'ack':s.st, [pc,pl]=NUTRI_PILL[st], i=INFO.nutrients[k], ceil=s.t.kind==='ceiling';
+  const meds=stackMedsFor(k), why=quiet?null:nutriWhy(s), flagged=NUTRI_FLAGS.has(s.st), srcs=flagged&&s.st!=='patchy'||quiet&&s.st!=='patchy';
   const fill=s.p30==null?0:Math.min(100,100*s.p30);
-  return `<article class="ncard st-${s.st}">
+  return `<article class="ncard st-${st}">
     <div class="nhead"><button class="nname" data-nutopen="${k}">${esc(x.n)}</button>
       ${i?`<button class="ninfo" data-ntip="${k}" aria-expanded="${openTips.has(k)}" aria-controls="tip-${k}" aria-label="About ${esc(x.n)}" title="${esc(i.does)}">i</button>`:''}
       <span class="pill ${pc}">${pl}</span></div>
     <div class="nnums"><span><small>7 days</small><b>${pctText(s.p7)}</b></span><span><small>30 days</small><b>${pctText(s.p30)}</b></span>${nutriSpark(k,rows,s.t.v,foodOnly)}</div>
     <div class="meter${ceil?' ceil':''}" role="img" aria-label="${esc(x.n)}: ${pctText(s.p30)} of ${ceil?'the limit':'target'} over 30 days"><i style="width:${fill}%"></i></div>
     <p class="small muted nline">${s.a30==null?'Nothing logged in the last 30 days':`${fmtNut(s.a30)} ${x.u}/day of ${s.t.v?`${fmtNut(s.t.v)} ${x.u}${ceil?' max':''}`:'no target'}`}${s.supp30>0&&!foodOnly?` · 💊 ${fmtNut(s.supp30)} from your stack`:''}${s.n30&&s.cover<NUTRI_COVER?` · only ${Math.round(100*s.cover)}% of calories report it`:''}${s.st==='high'?` · <b>${fmtNut(s.ul14)} ${x.u}/day${s.ulScope==='total'?'':' from supplements'} vs the ${fmtNut(s.ul)} ${x.u} upper limit</b>`:s.ulDays?` · ${s.ulDays} day${s.ulDays===1?'':'s'} over the upper limit`:''}${meds.length?` · ⚠ ${esc(andList([...new Set(meds.map(m=>m.x.name))]))}`:''}</p>
+    ${why&&(why.tag||why.text)?`<p class="small nwhy ${why.cls}">${why.tag?`<b>${esc(why.tag)}</b> `:''}${esc(why.text)}</p>`:''}
+    ${ack&&ack.worse?`<p class="small nwhy real"><b>Back on the list.</b> It was ${pctText(ack.p)} of ${ceil?'the limit':'target'} (2-week average) when you acknowledged it on ${esc(shortDate(ack.at))}; it's ${pctText(s.p14)} now${s.st==='high'&&ack.st!=='high'?', over the safe upper limit':''}.</p>`:''}
+    ${quiet?`<div class="nack"><span class="small muted">Acknowledged ${esc(shortDate(ack.at))} at ${pctText(ack.p)}. It comes back if it gets ${Math.round(100*NUTRI_ACK_WORSE)} points worse.</span>
+      <input class="acknote" data-acknote="${k}" value="${esc(ack.note)}" placeholder="Note: why it's fine (optional)" aria-label="Note on ${esc(x.n)}" maxlength="200"></div>`:''}
+    ${flagged?`<div class="nacts">${srcs?`<button class="linkbtn small" data-nsrc="${k}" aria-expanded="${nutriSrcOpen.has(k)}" aria-controls="src-${k}">Top sources</button>`:''}
+      ${quiet?`<button class="linkbtn small" data-nack="${k}" data-undo="1">Undo acknowledge</button>`:`<button class="linkbtn small" data-nack="${k}" title="Mark this as fine for you: it goes quiet unless it gets worse">${ack?'Acknowledge again':'Acknowledge'}</button>`}</div>`:''}
+    ${srcs?nutriSources(k,rows,foodOnly):''}
     ${nutriTip(k)}
   </article>`;
 }
 function viewNutrients(){
   const rows=nutriRows(), foodOnly=nutriFoodOnly(), logged=rows.slice(-30).filter(r=>r.logged).length;
-  const all=nutriKeys().map(k=>nutriStats(k,rows,foodOnly)).sort((a,b)=>NUTRI_ORDER[a.st]-NUTRI_ORDER[b.st]||(a.p14??9)-(b.p14??9));
-  const by=st=>all.filter(s=>s.st===st).map(s=>NUT[s.k].n);
-  const low=by('low'), high=by('high'), over=by('over');
+  const all=nutriKeys().map(k=>nutriStats(k,rows,foodOnly)), ord=s=>{const a=nutriAck(s); return NUTRI_ORDER[a&&!a.worse?'ack':s.st]};
+  all.sort((a,b)=>ord(a)-ord(b)||(a.p14??9)-(b.p14??9));
+  const quiet=s=>{const a=nutriAck(s); return a&&!a.worse}, by=st=>all.filter(s=>s.st===st&&!quiet(s)).map(s=>NUT[s.k].n);
+  const low=by('low'), high=by('high'), over=by('over'), acked=all.filter(quiet).length;
   return `<div class="stack">
     <div class="row" style="justify-content:space-between"><h2>Nutrients</h2>
       <div class="seg" role="group" aria-label="Count"><button data-nutsrc="all" aria-pressed="${!foodOnly}">Food + stack</button><button data-nutsrc="food" aria-pressed="${foodOnly}">Food only</button></div></div>
-    ${logged?`<section class="banner nsum"><p>${low.length?`<b>Likely low:</b> ${esc(andList(low))}. `:''}${high.length?`<b>Over the upper limit:</b> ${esc(andList(high))}. `:''}${over.length?`<b>Over your limit:</b> ${esc(andList(over))}. `:''}${!low.length&&!high.length&&!over.length?'<b>Nothing stands out.</b> ':''}
+    ${logged?`<section class="banner nsum"><p>${low.length?`<b>Likely low:</b> ${esc(andList(low))}. `:''}${high.length?`<b>Over the upper limit:</b> ${esc(andList(high))}. `:''}${over.length?`<b>Over your limit:</b> ${esc(andList(over))}. `:''}${!low.length&&!high.length&&!over.length?'<b>Nothing stands out.</b> ':''}${acked?`<span class="muted">${acked} acknowledged.</span> `:''}
       <span class="muted">Averages of the ${logged} day${logged===1?'':'s'} you logged in the last 30, against ${state.settings.micros.some(c=>c.v>0)?'your own targets where set and ':''}FDA Daily Values. Today counts from tomorrow. Tap a nutrient for its trend and foods that help.</span></p></section>
       <div class="ncards">${all.filter(s=>s.st!=='none').map(s=>nutriCard(s,rows,foodOnly)).join('')}</div>
       ${by('none').length?`<p class="small muted"><b>Not reported by the foods you log:</b> ${esc(andList(by('none')))}. Foods from USDA usually list these; many labels and quick adds don’t.</p>`:''}`
@@ -4721,6 +4767,11 @@ document.addEventListener('click',async e=>{
   if(d.doseplan){const x=stackById(d.doseplan); if(x) setDoses(x.id,day,planned(x,day)); render(); return}
   if(d.ntip){const k=d.ntip, on=!openTips.delete(k); if(on) openTips.add(k); t.setAttribute('aria-expanded',on); const el=document.getElementById('tip-'+k); if(el) el.hidden=!on; return}
   if(d.nutopen){openSheet({type:'nutrient',k:d.nutopen}); return}
+  if(d.nsrc){const k=d.nsrc, on=!nutriSrcOpen.delete(k); if(on) nutriSrcOpen.add(k); t.setAttribute('aria-expanded',on); const el=document.getElementById('src-'+k); if(el) el.hidden=!on; return}
+  if(d.nsw){const [k,n]=d.nsw.split(':'); nutriSrcWin[k]=+n; const el=document.getElementById('src-'+k); if(el) el.outerHTML=nutriSources(k,nutriRows(),nutriFoodOnly()); return}
+  if(d.nack){const k=d.nack, acks=state.settings.nutriAcks, was=acks[k];
+    if(d.undo){delete acks[k]; touchSettings(); render(); toast(`${NUT[k].n} is back on the list`); return}
+    const s=nutriStats(k); acks[k]={at:todayKey(),p:s.p14??0,st:s.st,note:was?was.note:''}; touchSettings(); render(); toast(`${NUT[k].n} acknowledged. Undo on its card.`); return}
   if((d.nbw||d.nball)&&sheet&&sheet.type==='nutrient'){if(d.nbw) sheet.bw=+d.nbw; else sheet.ball=!sheet.ball; keepScroll(renderSheet); return}
   if(d.nutsrc){state.settings.nutriFoodOnly=d.nutsrc==='food'; touchSettings(); render(); return}
   if(d.day){day=addDays(day,+d.day);render();return}
@@ -4867,6 +4918,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='stackPreset'&&sheet&&sheet.draft){if(t.value){applyPreset(t.value); renderSheet()} return}
   if((t.id==='stackType'||t.dataset.snutk!=null)&&sheet&&sheet.draft){readStackForm(); renderSheet(); return}
   if(t.id==='stackChips'){state.settings.stackChips=t.checked; touchSettings(); return}
+  if(t.dataset&&t.dataset.acknote){const a=state.settings.nutriAcks[t.dataset.acknote]; if(a){a.note=t.value.trim().slice(0,200); touchSettings()} return}
   if(t.id==='addDay'&&t.value){day=t.value; adderWhenChanged(); return}
   if(t.id==='addTime'){addTime=t.value||null; const w=document.getElementById('adderWhen'); if(w&&!w.querySelector('[data-act="addNow"]')&&addTime) w.insertAdjacentHTML('beforeend','<button class="btn nav-btn" type="button" data-act="addNow" aria-label="Back to now" title="Back to now">↺</button>'); return}
   if(t.id==='rangeFrom'||t.id==='rangeTo'){rangeDates[t.id==='rangeFrom'?'from':'to']=t.value; try{sessionStorage.setItem('nh.rangeDates',JSON.stringify(rangeDates))}catch(_){} render(); return}
