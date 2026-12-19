@@ -3589,8 +3589,8 @@ function sheetStackItem(){
       <label class="small row" style="gap:6px;align-items:center"><input type="radio" name="scope" value="from"${x.scope==='from'?' checked':''}> I really changed it from <input type="date" name="from" value="${esc(x.from||todayKey())}" style="width:auto" aria-label="Changed from"></label>
       ${x.chain&&x.chain.length?`<p class="small muted">Earlier doses: ${x.chain.map(c=>esc(metaLine([`${shortDate(c.start)}–${shortDate(c.stop)}`,doseText(c),(c.nut||[]).map(v=>`${NUT[v.k]?NUT[v.k].n:v.k} ${fmtQty(+v.v)} ${v.u||''}`).join(', ')]))).join('; ')}. Fixing every day replaces them.</p>`:''}
     </fieldset>`:''}
-    <div class="stack" style="gap:6px"><h3>Each dose gives</h3>
-      <p class="small muted">From the label's Supplement Facts, for one dose as above. These count toward your nutrient totals on the days you tick it.</p>
+    <div class="stack" style="gap:6px"><h3>Each dose${x.amt>0?` (${esc(doseText(x))})`:''} gives</h3>
+      <p class="small muted">The total for the whole dose above, from the label's Supplement Facts (check how many ${esc(x.unit||'units')} the label's serving is). Changing the dose scales these to match. They count toward your nutrients on each day it's taken.</p>
       ${x.nut.map((v,i)=>`<div class="snut"><select name="nk${i}" data-snutk="${i}" aria-label="Nutrient">${nutOpts(v.k)}</select>
         <input name="nv${i}" type="number" inputmode="decimal" step="any" min="0" value="${v.v??''}" aria-label="Amount">
         <select name="nu${i}" aria-label="Unit">${nutUnits(v.k).map(u=>`<option${(v.u||NUT[v.k].u)===u?' selected':''}>${u}</option>`).join('')}</select>
@@ -5056,6 +5056,10 @@ document.addEventListener('change',async e=>{
   if(t.id==='addFoodNut'&&t.value&&sheet){const k=t.value; sheet.addKeys=[...(sheet.addKeys||[]),k];
     document.getElementById('addNutWrap').insertAdjacentHTML('beforebegin',nutField(NUT[k],''));
     t.querySelector(`option[value="${k}"]`).remove(); t.value=''; const el=document.querySelector(`#foodForm [name="${k}"]`); if(el) el.focus(); return}
+  // A new dose amount scales what each dose gives, so 2 capsules give twice what 1 did
+  if(t.name==='amt'&&t.form&&t.form.id==='stackForm'&&sheet&&sheet.draft){const was=+sheet.draft.amt; readStackForm(); const x=sheet.draft, now=+x.amt;
+    if(was>0&&now>0&&was!==now&&x.nut.some(r=>r.v>0)){x.nut.forEach(r=>{if(r.v>0) r.v=sig3(r.v*now/was)}); toast(`Nutrients scaled to ${doseText(x)}`)}
+    keepScroll(renderSheet); return}
   if(t.id==='stackPreset'&&sheet&&sheet.draft){if(t.value){applyPreset(t.value); renderSheet()} return}
   if((t.id==='stackType'||t.dataset.snutk!=null)&&sheet&&sheet.draft){readStackForm(); renderSheet(); return}
   if(t.id==='stackChips'){state.settings.stackChips=t.checked; touchSettings(); return}
