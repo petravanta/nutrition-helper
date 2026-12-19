@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Stack timing and conflict rules",
+  "description": "General, well-established timing and combination checks for the supplements and medications on the Stack page, run against its morning, lunch, evening and bed slots. Education, not advice.",
+  "definitions": {
+    "matcher": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Which Stack items a rule is about. An item matches if any of nut, names or meds hits (or any is true); kind then narrows it.",
+      "properties": {
+        "nut": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}, "description": "NUTRIENTS key to the least one dose must give, in the app's unit for it (mg, µg or g); 0 means any amount."},
+        "names": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9 .'-]+$"}, "description": "Lowercase words; an item whose name or brand has one, starting at a word, matches."},
+        "meds": {"type": "array", "items": {"type": "string"}, "description": "Ids from med-interactions.json; an item that note matches by name matches."},
+        "kind": {"type": "string", "enum": ["supp", "med"], "description": "Only supplements, or only medications."},
+        "any": {"type": "boolean", "description": "Every item."}
+      }
+    }
+  },
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "kind", "level", "title", "note"],
+    "properties": {
+      "id": {"type": "string", "pattern": "^[a-z0-9-]+$", "description": "Stable id, never renamed or reused; acknowledgements point at it."},
+      "kind": {"type": "string", "enum": ["apart", "food", "slot", "split", "total", "plan"], "description": "apart: a and b taken less than hours apart. food: a taken with (or without) food against the rule. slot: a in one of the avoid slots. split: more than over of nut in one slot. total: more than over of nut a day from the stack, unless something matches unless. plan: a and b both in the plan at all."},
+      "level": {"type": "string", "enum": ["info", "caution"], "description": "info: worth knowing. caution: worth fixing or asking about."},
+      "a": {"$ref": "#/definitions/matcher"},
+      "b": {"$ref": "#/definitions/matcher"},
+      "unless": {"$ref": "#/definitions/matcher"},
+      "hours": {"type": "number", "exclusiveMinimum": 0, "description": "apart: the least gap, in hours."},
+      "food": {"type": "string", "enum": ["with", "without"], "description": "food: whether a should be taken with food."},
+      "avoid": {"type": "array", "items": {"type": "string", "enum": ["am", "noon", "pm", "bed"]}, "minItems": 1, "description": "slot: the slots to flag (morning, lunch, evening, bed)."},
+      "nut": {"type": "string", "description": "split, total: the NUTRIENTS key added up."},
+      "over": {"type": "number", "exclusiveMinimum": 0, "description": "split, total: the amount above which it flags, in the app's unit for nut."},
+      "title": {"type": "string", "description": "A short headline."},
+      "note": {"type": "string", "description": "One to three plain sentences: why, and what people usually do."}
+    },
+    "allOf": [
+      {"if": {"properties": {"kind": {"const": "apart"}}}, "then": {"required": ["a", "b", "hours"]}},
+      {"if": {"properties": {"kind": {"const": "plan"}}}, "then": {"required": ["a", "b"]}},
+      {"if": {"properties": {"kind": {"const": "food"}}}, "then": {"required": ["a", "food"]}},
+      {"if": {"properties": {"kind": {"const": "slot"}}}, "then": {"required": ["a", "avoid"]}},
+      {"if": {"properties": {"kind": {"enum": ["split", "total"]}}}, "then": {"required": ["nut", "over"]}}
+    ]
+  }
+}

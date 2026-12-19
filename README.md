@@ -48,6 +48,7 @@ What the app knows about nutrients, medications and supplements is plain JSON, s
 | Nutrient guide | [`data/nutrients.json`](data/nutrients.json) | [`data/schema/nutrients.schema.json`](data/schema/nutrients.schema.json) | The info tips and detail drawer on Nutrients: what it does, sources, too little, too much, upper limit |
 | Medication notes | [`data/med-interactions.json`](data/med-interactions.json) | [`data/schema/med-interactions.schema.json`](data/schema/med-interactions.schema.json) | Notes on Stack items whose name matches, and warnings on the nutrients they affect |
 | Common supplements | [`data/supplements.json`](data/supplements.json) | [`data/schema/supplements.schema.json`](data/schema/supplements.schema.json) | The *Start from a common one* picker when adding a supplement |
+| Stack timing rules | [`data/stack-rules.json`](data/stack-rules.json) | [`data/schema/stack-rules.schema.json`](data/schema/stack-rules.schema.json) | *Timing checks* on Stack: things to keep apart, with or without food, slots to avoid, calcium per slot, zinc without copper, pairs worth knowing |
 
 The *Check data* workflow validates every pull request against the schemas and runs `scripts/check-data.js` (unique ids, nutrient keys that exist in the app). Your own supplements, medications and doses are never in these files: they stay in your browser and your Drive.
 

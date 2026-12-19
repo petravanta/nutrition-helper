@@ -16,7 +16,7 @@ jobs:
           node-version: 22
       - name: Validate against schemas
         run: |
-          for f in nutrients med-interactions supplements; do
+          for f in nutrients med-interactions supplements stack-rules; do
             npx --yes ajv-cli@5 validate --spec=draft7 --strict=false -s data/schema/$f.schema.json -d data/$f.json
           done
       - name: Check ids and references
