@@ -16,7 +16,9 @@
       "high": {"type": "string", "description": "What too much does, and where excess usually comes from."},
       "ul": {"type": ["number", "null"], "minimum": 0, "description": "Tolerable upper intake level for adults per day, in the catalog unit; null when none is set."},
       "ulScope": {"type": "string", "enum": ["total", "supplements", "preformed"], "description": "What the upper limit counts: all intake, supplements only, or preformed vitamin A (retinol) only, which the app checks against supplements."},
-      "why": {"type": "string", "description": "Optional reason behind a non-obvious rule, shown in the detail drawer."}
+      "why": {"type": "string", "description": "Optional reason behind a non-obvious rule, shown in the detail drawer."},
+      "flagKind": {"type": "string", "enum": ["real", "soft"], "description": "Optional. How much a flag on this nutrient usually matters: real (worth acting on) or soft (a generous target, a legacy limit, or a number few foods report)."},
+      "flagNote": {"type": "string", "description": "Optional. One or two sentences shown on a flagged card on the Nutrients page: why it might be fine, or why it's worth acting on."}
     }
   }
 }
