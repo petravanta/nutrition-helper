@@ -477,6 +477,20 @@ details summary{cursor:pointer}
 .sform{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sform .field.wide{grid-column:span 2}
 @media (min-width:641px){.sform{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.splan{gap:8px}
+.sgroup{margin:0 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.04em}.sgroup .muted{text-transform:none;letter-spacing:0;font-weight:400}
+.sopen{color:var(--ink);text-decoration:none;text-align:left}.sopen:hover b{color:var(--accent);text-decoration:underline}
+.scheck summary{cursor:pointer;list-style-position:outside}.scheck details[open] summary{margin-bottom:4px}
+.schecks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.scheck{padding:6px 10px;border-radius:8px;background:var(--sunk,var(--bg));box-shadow:inset 3px 0 0 var(--line)}
+.scheck.caution{box-shadow:inset 3px 0 0 var(--warn)}.scheck.quiet{opacity:.8}
+.scheck p{margin:0 0 4px}.scheck .acknote{flex:1 1 160px;font-size:13px}
+.sslottimes{gap:8px}
+@media (max-width:640px){
+  .sitem{padding:8px 0;gap:2px}.sdose{display:none}.smeta:empty{display:none}
+  .tick{min-height:34px;padding:2px 10px 2px 6px}
+}.sslottimes .field{flex:1 1 100px}
+.sslotpick{align-self:flex-start;flex-wrap:wrap}
 .sdays{gap:4px 12px}.sdays label{display:inline-flex;gap:4px;align-items:center}
 .snut{display:grid;grid-template-columns:minmax(0,1fr) 90px 74px auto;gap:6px;align-items:center}
 .fromstack{font-size:11px;color:var(--muted);margin-left:4px;white-space:nowrap}
@@ -504,6 +518,13 @@ details summary{cursor:pointer}
 .ncard .meter{height:6px}.st-low .meter i,.st-high .meter i{background:var(--danger)}.st-under .meter i,.st-over .meter i{background:var(--warn)}.st-ok .meter i{background:var(--ok)}
 .ncard .meter.ceil i{background:var(--c-b,var(--accent))}.st-over .meter.ceil i{background:var(--warn)}
 .nline{margin:0}
+@media (max-width:640px){
+  .ncards{gap:6px}.ncard{padding:8px 10px;gap:4px}
+  .ncard .meter{display:none}
+  .nnums{gap:10px;align-items:center}.nnums span{flex-direction:row;align-items:baseline;gap:4px}
+  .nnums b{font-size:15px}.nline{font-size:12px}.nname{min-height:24px}
+  .ncard.st-ok .nline,.ncard.st-ok .nspark{display:none}
+}
 .ntip{background:var(--sunk);border-radius:8px;padding:8px 10px;font-size:13px}
 .ntip p{margin:0 0 6px}.ntip p:last-child{margin:0}
 .nchart{width:100%;height:auto;aspect-ratio:600/170;flex:none;display:block;margin-top:6px}
@@ -711,6 +732,9 @@ function defaultSettings(){return{
   dayParts:[...DEFAULT_DAY_PARTS],
   mealHints:{off:[],shown:[]},
   stackChips:false,   // show the day's stack as chips on Today, for marking skips (see Stack)
+  stackSlotTimes:{am:'07:30',noon:'12:30',pm:'18:30',bed:'22:30'},   // clock times of the Stack's morning, lunch, evening and bed slots, for spacing checks
+  stackBreakfast:true,   // the morning slot is with breakfast (lunch and evening are with meals, bed isn't); an item's own food setting wins
+  stackAcks:{},   // {'<rule>|<item ids>|<slots>':{at,note}}: Stack timing and combination flags you've judged fine (see stackChecks)
   nutriFoodOnly:false,   // the Nutrients page leaves supplements out of its averages (upper limits still count them)
   earlySeen:'',   // the goal (startDate|targetKg) whose early-crossing note was put away (see earlyCross)
   gapsSeen:'',   // the last day with nothing logged that Today has asked about (see Missing data)   // foods often logged together: sets saved or turned down, and sets already prompted for   // start hours of the parts of the day the Foods page breaks usage into
@@ -756,6 +780,11 @@ function normalize(j){
   for(const k of ['torso','inseam','knuckles','foot','armlen','sleeve','shoulderw','neckwaist','waistankle','kneeL','kneeR']) if(!added.has(k)){if(Array.isArray(s.settings.measureSites)&&!s.settings.measureSites.includes(k)) s.settings.measureSites.push(k); added.add(k)}
   s.settings.sitesAdded=[...added];
   const mh=s.settings.mealHints||{}; s.settings.mealHints={off:Array.isArray(mh.off)?mh.off:[],shown:Array.isArray(mh.shown)?mh.shown:[]};
+  const st=s.settings.stackSlotTimes||{}, st0=defaultSettings().stackSlotTimes; s.settings.stackSlotTimes={};
+  for(const k in st0) s.settings.stackSlotTimes[k]=hm(st[k])!=null?st[k]:st0[k];
+  s.settings.stackBreakfast=s.settings.stackBreakfast!==false;
+  const sa=s.settings.stackAcks; s.settings.stackAcks={};
+  if(sa&&typeof sa==='object') for(const k in sa){const a=sa[k]; if(a&&typeof a==='object') s.settings.stackAcks[k]={at:String(a.at||''),note:String(a.note||'')}}
   for(const k of [...LISTS,'deleted']) if(Array.isArray(j[k])) s[k]=j[k].filter(Boolean);
   return s;
 }
@@ -3291,10 +3320,11 @@ function viewTrends(){
 /* ---------------- Built-in knowledge ---------------- */
 // What each nutrient does, medication–nutrient interactions and common supplements live in data/*.json (see README,
 // Extending the app). They load after the first paint; until then the views below show without the extra notes.
-const INFO={nutrients:{},meds:[],presets:[],ready:false};
+const INFO={nutrients:{},meds:[],presets:[],rules:[],ready:false};
 async function loadInfo(){
   const get=f=>fetch(`data/${f}.json`).then(r=>r.ok?r.json():[]).catch(()=>[]);
-  const [n,m,p]=await Promise.all(['nutrients','med-interactions','supplements'].map(get));
+  const [n,m,p,r]=await Promise.all(['nutrients','med-interactions','supplements','stack-rules'].map(get));
+  INFO.rules=Array.isArray(r)?r:[];
   INFO.nutrients=Object.fromEntries((Array.isArray(n)?n:[]).filter(x=>NUT[x.key]).map(x=>[x.key,x]));
   INFO.meds=Array.isArray(m)?m:[]; INFO.presets=Array.isArray(p)?p:[]; INFO.ready=true;
   if(tab==='nutrients'||tab==='stack') render();
@@ -3302,7 +3332,9 @@ async function loadInfo(){
 }
 
 /* ---------------- Stack: supplements and medications ---------------- */
-// state.stack: {id, kind:'supp'|'med', name, brand, amt, unit, times (doses a day), sched:{type:'daily'|'days'|'every'|'asneeded',
+// state.stack: {id, kind:'supp'|'med', name, brand, amt, unit, times (doses a day), slots (when: some of am|noon|pm|bed, one
+//   dose each, so times is their count; missing on items from before slots), food ('with'|'without'|'': taken with food,
+//   or follow the slot), sched:{type:'daily'|'days'|'every'|'asneeded',
 //   days:[0–6, Sunday 0], every}, start, stop, notes, nut:[{k,v,u}] (what one dose gives, as typed, in any mass unit or IU)}
 // Your protocol is what you take: every scheduled day from start to stop counts as taken in full, up to today, with nothing
 // to tick. state.doses holds only the exceptions, one record per item and day, {id:'<item>|<date>', item, date, n}: n is what
@@ -3340,7 +3372,7 @@ const doneOn=(x,d)=>dosesOn(x.id,d)>=dosesDue(x);
 // Days in the last 30 where less was taken than planned (skips and short days you marked)
 function stackMissed(x){let n=0; for(let i=0;i<30;i++){const d=addDays(todayKey(),-i); if(dosesOn(x.id,d)<planned(x,d)) n++} return n}
 function schedText(x){
-  const s=x.sched||{type:'daily'}, t=dosesDue(x), times=t>1?`${t}× a day`:'';
+  const s=x.sched||{type:'daily'}, t=dosesDue(x), times=slotsOf(x).length?slotsOf(x).map(k=>SLOT_NAME[k]).join(', '):t>1?`${t}× a day`:'';
   if(s.type==='asneeded') return 'As needed';
   if(s.type==='days') return [((s.days||[]).length===7?'Every day':(s.days||[]).map(i=>WEEKDAYS[i]).join(', ')||'No days picked'),times].filter(Boolean).join(', ');
   if(s.type==='every') return [`Every ${Math.max(1,+s.every||1)===1?'day':Math.max(1,+s.every||1)+' days'}`,times].filter(Boolean).join(', ');
@@ -3382,14 +3414,13 @@ function stackRow(x,d){
   const due=scheduledOn(x,d), miss=stackMissed(x), ex=isException(x.id,d), notes=medNotes(x), as=(x.sched||{}).type==='asneeded';
   const nut=(x.nut||[]).filter(v=>doseNut(v)>0);
   return `<article class="sitem${due||as?'':' notdue'}">
-    <div class="shead"><div class="sname"><span><b>${esc(x.name)}</b>${x.kind==='med'?' <span class="pill">Med</span>':''}</span>
+    <div class="shead"><div class="sname"><span><button class="linkbtn sopen" data-stackedit="${x.id}" aria-label="Edit ${esc(x.name)}"><b>${esc(x.name)}</b></button>${x.kind==='med'?' <span class="pill">Med</span>':''}</span>
       <span class="small muted">${esc(metaLine([doseText(x),schedText(x),x.brand?esc(x.brand):'']))}</span></div>
       ${doseTicks(x,d)}</div>
-    <p class="small muted smeta">${as?'Counts only when you log it':!due?'Not due this day':ex?'Changed for this day':'Taken as planned'}${ex?` · <button class="linkbtn" data-doseplan="${x.id}">Back to plan</button>`:''}${miss?` · ${miss} day${miss===1?'':'s'} skipped or short in the last 30`:''}
-      ${nut.length?` · each dose: ${esc(nut.slice(0,4).map(v=>`${NUT[v.k].n} ${fmtQty(+v.v)} ${v.u||NUT[v.k].u}`).join(', '))}${nut.length>4?` +${nut.length-4} more`:''}`:''}</p>
+    ${(()=>{const st=[as?'Counts only when you log it':!due?'Not due this day':ex?'Changed for this day':'',ex?`<button class="linkbtn" data-doseplan="${x.id}">Back to plan</button>`:'',miss?`${miss} day${miss===1?'':'s'} skipped or short in the last 30`:''].filter(Boolean).join(' · ');
+      return st||nut.length?`<p class="small muted smeta${st?"":" sdose"}">${st}${nut.length?`<span class="sdose">${st?' · ':''}each dose: ${esc(nut.slice(0,4).map(v=>`${NUT[v.k].n} ${fmtQty(+v.v)} ${v.u||NUT[v.k].u}`).join(', '))}${nut.length>4?` +${nut.length-4} more`:''}</span>`:''}</p>`:''})()}
     ${x.notes?`<p class="small snote">${esc(x.notes)}</p>`:''}
     ${notes.length?`<details class="smed"><summary class="small">Nutrient notes (${notes.length})</summary><ul class="small">${notes.map(m=>medNoteHtml(m)).join('')}</ul></details>`:''}
-    <div class="row"><button class="linkbtn" data-stackedit="${x.id}">Edit</button></div>
   </article>`;
 }
 function viewStack(){
@@ -3402,15 +3433,117 @@ function viewStack(){
       <input type="date" id="dayPick" value="${day}" aria-label="Pick a day">
       <button class="btn nav-btn" data-day="1" aria-label="Next day">›</button>
       ${day!==today?'<button class="btn sm" data-act="goToday">Today</button>':''}
-      <button class="btn sm primary" data-act="stackAdd" style="margin-left:auto">+ Add</button></div>
-    <p class="small muted">Your protocol: everything here counts as taken on its schedule, from its start date to its stop date, and its nutrients count toward the <button class="linkbtn" data-tab="nutrients">Nutrients</button> page. Nothing to tick. Tap a dose only to mark a day you skipped it${dueN.length?`; ${dueN.length} due ${day===today?'today':'on '+esc(dayLabel(day))}`:''}.</p>
-    ${shown.length?`<section class="panel stack slist">${shown.map(x=>stackRow(x,day)).join('')}</section>`
+      <span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm" data-act="aiSnap" title="Copy a summary of your targets, intake, nutrients and stack to paste into an AI chat">Copy for AI</button><button class="btn sm primary" data-act="stackAdd">+ Add</button></span></div>
+    <p class="small muted">Counts as taken on schedule and adds to <button class="linkbtn" data-tab="nutrients">Nutrients</button>; tap a dose only to mark a skip${dueN.length?`. ${dueN.length} due ${day===today?'today':'on '+esc(dayLabel(day))}`:''}.</p>
+    ${stackPlanPanel()}
+    ${shown.length?`<div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${shown.length} item${shown.length===1?'':'s'}</h3>
+      <div class="seg" role="group" aria-label="Sort by"><button data-stacksort="when" aria-pressed="${stackSort==='when'}">When</button><button data-stacksort="name" aria-pressed="${stackSort==='name'}">Name</button></div></div>
+      ${stackGroups(shown).map(g=>`<section class="panel stack slist" aria-label="${esc(g.name||'Stack')}">${g.name?`<h3 class="sgroup">${esc(g.name)}${g.sub?` <span class="small muted">${esc(g.sub)}</span>`:''}</h3>`:''}${g.xs.map(x=>stackRow(x,day)).join('')}</section>`).join('')}`
       :`<p class="empty">${state.stack.length?'Nothing on for this day.':'Add the supplements and medications you take. They count as taken on their schedule and add to your nutrients.'}<br><button class="btn sm" data-act="stackAdd" style="margin-top:10px">Add one</button></p>`}
     ${later.length?`<section class="panel stack"><h3>Starting later</h3>${later.map(x=>`<div class="srow"><span>${esc(x.name)} <span class="small muted">from ${esc(dayLabel(x.start))}</span></span><button class="linkbtn" data-stackedit="${x.id}">Edit</button></div>`).join('')}</section>`:''}
     ${old.length?`<details class="panel"><summary><h3 style="display:inline">Stopped (${old.length})</h3></summary>${old.map(x=>`<div class="srow"><span>${esc(x.name)} <span class="small muted">${esc(metaLine([x.start?shortDate(x.start):'',`stopped ${shortDate(x.stop)}`]))}</span></span><button class="linkbtn" data-stackedit="${x.id}">Edit</button></div>`).join('')}</details>`:''}
     <label class="small row" style="gap:8px"><input type="checkbox" id="stackChips"${state.settings.stackChips?' checked':''}> Show today's stack on Today, to mark skips there</label>
     ${healthNote()}
   </div>`;
+}
+/* Timing slots and conflict checks */
+// Each item can sit in some of four daily slots. The rules in data/stack-rules.json (general, well-established timing and
+// combination advice) run against the plan: things that should be hours apart but share or neighbour a slot, things that want
+// food (or none) in a slot that doesn't fit, slots to avoid, too much calcium at once, high zinc without copper, and pairs worth
+// knowing about whenever both are in the plan. A flag you've judged fine is acknowledged by its rule, items and slots, so it
+// stays quiet until the plan behind it changes.
+const SLOTS=[['am','Morning'],['noon','Lunch'],['pm','Evening'],['bed','Bed']], SLOT_NAME=Object.fromEntries(SLOTS);
+const slotsOf=x=>Array.isArray(x.slots)?SLOTS.map(([k])=>k).filter(k=>x.slots.includes(k)):[];
+const slotHour=k=>(hm(state.settings.stackSlotTimes[k])??0)/60;
+const slotFood=k=>k==='bed'?'without':k==='am'&&!state.settings.stackBreakfast?'without':'with';
+const doseFood=(x,k)=>x.food==='with'||x.food==='without'?x.food:slotFood(k);
+const nameHas=(x,w)=>new RegExp('(^|[^a-z0-9])'+String(w).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).test(`${x.name||''} ${x.brand||''}`.toLowerCase());
+function ruleHit(m,x){
+  if(!m||m.kind&&x.kind!==m.kind) return false; if(m.any) return true;
+  const nut=m.nut||{}, names=m.names||[], meds=m.meds||[];
+  if(!Object.keys(nut).length&&!names.length&&!meds.length) return !!m.kind;
+  return (x.nut||[]).some(v=>v.k in nut&&doseNut(v)>0&&doseNut(v)>=nut[v.k])||names.some(w=>nameHas(x,w))||(meds.length&&medNotes(x).some(n=>meds.includes(n.id)));
+}
+// Two schedules can share a day unless both are on set weekdays with none in common
+const shareDays=(x,y)=>{const a=x.sched||{}, b=y.sched||{}; return !(a.type==='days'&&b.type==='days')||(a.days||[]).some(d=>(b.days||[]).includes(d))};
+const slotGap=(a,b)=>{const d=Math.abs(slotHour(a)-slotHour(b))%24; return Math.min(d,24-d)};
+const stackPlan=d=>state.stack.filter(x=>stackActive(x,d)&&(x.sched||{}).type!=='asneeded');
+const planTotal=(xs,k)=>xs.reduce((t,x)=>t+(x.nut||[]).filter(v=>v.k===k).reduce((s,v)=>s+doseNut(v),0)*dosesDue(x),0);
+function stackChecks(d=day){
+  const xs=stackPlan(d), out=[], seen=new Set(), names=ys=>andList(ys.map(y=>y.name));
+  const add=(r,items,slots,where)=>{const ids=[...new Set(items.map(x=>x.id))].sort(), sl=[...new Set(slots)].filter(Boolean);
+    const key=[r.id,ids.join('+'),SLOTS.map(([k])=>k).filter(k=>sl.includes(k)).join('+')].join('|'); if(seen.has(key)) return; seen.add(key);
+    out.push({r,key,items,where,ack:state.settings.stackAcks[key]||null})};
+  const at=sl=>sl.map(k=>SLOT_NAME[k]).join(' and ');
+  for(const r of INFO.rules){
+    const A=xs.filter(x=>ruleHit(r.a,x));
+    if(r.kind==='apart'||r.kind==='plan'){
+      if(!A.length) continue; const B=xs.filter(x=>ruleHit(r.b,x));
+      for(const x of A) for(const y of B){ if(x===y||!shareDays(x,y)) continue;
+        if(r.kind==='plan'){add(r,[x,y],[],`Your ${x.name} and ${y.name}`); continue}
+        const sx=slotsOf(x), sy=slotsOf(y); if(!sx.length||!sy.length) continue;
+        let best=null; for(const a of sx) for(const b of sy){const g=slotGap(a,b); if(!best||g<best.g) best={a,b,g}}
+        if(best.g<r.hours) add(r,[x,y],[best.a,best.b],best.a===best.b?`Your ${x.name} and ${y.name}, both at ${SLOT_NAME[best.a]}`
+          :`Your ${x.name} at ${SLOT_NAME[best.a]} and ${y.name} at ${SLOT_NAME[best.b]}, about ${fmt(best.g,best.g<1?1:0)} h apart (aim for ${r.hours}+)`);
+      }
+    } else if(r.kind==='food'){
+      for(const x of A){const bad=slotsOf(x).filter(k=>doseFood(x,k)!==r.food); if(bad.length) add(r,[x],bad,
+        `Your ${x.name} at ${at(bad)}, ${doseFood(x,bad[0])==='with'?'with food':'on an empty stomach'}${x.food?'':' (that slot\u2019s usual)'}`)}
+    } else if(r.kind==='slot'){
+      for(const x of A){const bad=slotsOf(x).filter(k=>(r.avoid||[]).includes(k)); if(bad.length) add(r,[x],bad,`Your ${x.name} at ${at(bad)}`)}
+    } else if(r.kind==='split'&&NUT[r.nut]){
+      for(const [k] of SLOTS){const ys=xs.filter(x=>slotsOf(x).includes(k)&&(x.nut||[]).some(v=>v.k===r.nut));
+        const tot=ys.reduce((t,x)=>t+(x.nut||[]).filter(v=>v.k===r.nut).reduce((s,v)=>s+doseNut(v),0),0);
+        if(tot>r.over) add(r,ys,[k],`${fmtNut(tot)} ${NUT[r.nut].u} at ${SLOT_NAME[k]}, from your ${names(ys)}`)}
+    } else if(r.kind==='total'&&NUT[r.nut]){
+      const tot=planTotal(xs,r.nut); if(!(tot>r.over)) continue;
+      const u=r.unless||{}, ok=Object.entries(u.nut||{}).some(([k,v])=>NUT[k]&&planTotal(xs,k)>=v)||xs.some(x=>((u.names||[]).length||(u.meds||[]).length)&&ruleHit({names:u.names,meds:u.meds},x));
+      if(ok) continue; const ys=xs.filter(x=>(x.nut||[]).some(v=>v.k===r.nut&&doseNut(v)>0));
+      add(r,ys,[],`${fmtNut(tot)} ${NUT[r.nut].u} a day from your ${names(ys)}`);
+    }
+  }
+  const lv={caution:0,info:1}; return out.sort((a,b)=>(lv[a.r.level]??1)-(lv[b.r.level]??1));
+}
+function stackCheckCard(c){
+  const quiet=!!c.ack, k=esc(c.key);
+  return `<li class="scheck ${c.r.level==='caution'?'caution':'info'}${quiet?' quiet':''}"><details>
+    <summary class="small"><b>${esc(c.r.title)}.</b> ${esc(c.where)}.</summary>
+    <p class="small muted">${esc(c.r.note)}</p>
+    ${quiet?`<div class="row small" style="gap:8px;align-items:center"><span class="muted">Acknowledged ${esc(shortDate(c.ack.at))}.</span>
+      <input class="acknote" data-sacknote="${k}" value="${esc(c.ack.note)}" placeholder="Note: why it's fine (optional)" aria-label="Note" maxlength="200">
+      <button class="linkbtn small" data-sack="${k}" data-undo="1">Undo</button></div>`
+      :`<div class="row" style="gap:4px 12px"><button class="linkbtn small" data-sack="${k}" title="Mark this as fine for you: it stays quiet unless the plan behind it changes">Acknowledge</button>${c.items.slice(0,2).map(x=>`<button class="linkbtn small" data-stackedit="${x.id}">Edit ${esc(x.name)}</button>`).join('')}</div>`}
+  </details></li>`;
+}
+function stackPlanPanel(){
+  const xs=stackPlan(day).sort((a,b)=>a.name.localeCompare(b.name)); if(!xs.length) return '';
+  const st=state.settings.stackSlotTimes, unset=xs.filter(x=>!slotsOf(x).length);
+  if(!xs.some(x=>slotsOf(x).length)&&!INFO.rules.some(r=>r.kind==='plan'||r.kind==='total')) return '';
+  const checks=INFO.ready?stackChecks(day):[], open=checks.filter(c=>!c.ack&&c.r.level==='caution'), tips=checks.filter(c=>!c.ack&&c.r.level!=='caution'), quiet=checks.filter(c=>c.ack);
+  return `<section class="panel stack splan" aria-label="Timing checks">
+    <div class="row" style="justify-content:space-between;align-items:baseline"><h3>Timing checks</h3>
+      <span class="small muted">${metaLine([open.length?`${open.length} to look at`:'',tips.length?`${tips.length} tip${tips.length===1?'':'s'}`:'',!open.length&&!tips.length?(checks.length?'All acknowledged':INFO.ready?'No timing flags':''):''])}</span></div>
+    ${unset.length?`<p class="small muted" style="margin:0">${unset.length} item${unset.length===1?' has':'s have'} no time set, so ${unset.length===1?'its':'their'} spacing can't be checked yet.</p>`:''}
+    ${open.length?`<ul class="schecks">${open.map(stackCheckCard).join('')}</ul>`:''}
+    ${tips.length?`<details class="smed"${open.length?'':' open'}><summary class="small">Tips (${tips.length})</summary><ul class="schecks">${tips.map(stackCheckCard).join('')}</ul></details>`:''}
+    ${quiet.length?`<details class="smed"><summary class="small">Acknowledged (${quiet.length})</summary><ul class="schecks">${quiet.map(stackCheckCard).join('')}</ul></details>`:''}
+    <details class="smed"><summary class="small">Slot times</summary>
+      <div class="row sslottimes">${SLOTS.map(([k,n])=>`<label class="field">${n}<input type="time" data-slottime="${k}" value="${esc(st[k])}"></label>`).join('')}</div>
+      <label class="small row" style="gap:8px"><input type="checkbox" id="stackBreakfast"${state.settings.stackBreakfast?' checked':''}> I have breakfast with my morning slot</label>
+      <p class="small muted" style="margin:0">Spacing checks use these times. Lunch and evening count as with a meal and bed as an empty stomach; an item set to "with food" or "empty stomach" overrides its slot.</p></details>
+    <p class="small muted" style="margin:0">General information from common guidance, not medical advice. Your pharmacist can say what matters for your own medicines.</p>
+  </section>`;
+}
+// The list sorted by name, or by when taken: grouped under each item's first slot, in day order
+let stackSort=(()=>{try{return localStorage.getItem('nh.stackSort')||'when'}catch(_){return 'when'}})();
+function stackGroups(xs){
+  const byName=(a,b)=>a.name.localeCompare(b.name);
+  if(stackSort==='name') return [{name:'',xs:[...xs].sort(byName)}];
+  const as=x=>(x.sched||{}).type==='asneeded', out=SLOTS.map(([k,n])=>({name:n,sub:`${hmText(state.settings.stackSlotTimes[k])} · ${slotFood(k)==='with'?'with food':'empty stomach'}`,
+    xs:xs.filter(x=>!as(x)&&slotsOf(x)[0]===k).sort(byName)}));
+  out.push({name:'No time set',sub:'tap a name to pick when',xs:xs.filter(x=>!as(x)&&!slotsOf(x).length).sort(byName)});
+  out.push({name:'As needed',xs:xs.filter(as).sort(byName)});
+  return out.filter(g=>g.xs.length);
 }
 const healthNote=()=>`<p class="small muted disclaimer">General education, not medical advice. Flags here suggest where to look; blood tests confirm a deficiency or excess. Check with your doctor or pharmacist before starting, stopping or changing a medication or a high-dose supplement.</p>`;
 // Today (optional): a row of chips for what's due; a tap marks a skip, another puts it back
@@ -3425,7 +3558,7 @@ function stackPanel(){
 }
 
 /* The item editor */
-function newStackDraft(kind='supp'){return{kind,name:'',brand:'',amt:1,unit:kind==='med'?'tablet':'capsule',times:1,sched:{type:'daily',days:[0,1,2,3,4,5,6],every:2},start:todayKey(),stop:'',notes:'',nut:[]}}
+function newStackDraft(kind='supp'){return{kind,name:'',brand:'',amt:1,unit:kind==='med'?'tablet':'capsule',times:1,slots:[],food:'',sched:{type:'daily',days:[0,1,2,3,4,5,6],every:2},start:todayKey(),stop:'',notes:'',nut:[]}}
 function sheetStackItem(){
   const x=sheet.draft, med=x.kind==='med', s=x.sched, notes=x.name?medNotes(x):[];
   const nutOpts=k=>[...new Set(MICRO_OPTIONS.map(o=>o.g))].map(g=>`<optgroup label="${g}">${MICRO_OPTIONS.filter(o=>o.g===g&&o.k!=='water').map(o=>`<option value="${o.k}"${o.k===k?' selected':''}>${esc(o.n)}</option>`).join('')}</optgroup>`).join('');
@@ -3438,9 +3571,12 @@ function sheetStackItem(){
       <label class="field wide">Brand <span class="muted">(optional)</span><input name="brand" value="${esc(x.brand)}"></label>
       <label class="field">Dose<input name="amt" type="number" inputmode="decimal" step="any" min="0" value="${x.amt??''}"></label>
       <label class="field">Unit<input name="unit" list="stackUnits" value="${esc(x.unit)}"></label>
-      <label class="field">Times a day<select name="times">${[1,2,3,4].map(n=>`<option${+x.times===n?' selected':''}>${n}</option>`).join('')}</select></label>
+      ${slotsOf(x).length||s.type==='asneeded'?'':`<label class="field">Times a day<select name="times">${[1,2,3,4].map(n=>`<option${+x.times===n?' selected':''}>${n}</option>`).join('')}</select></label>`}
       <label class="field">How often<select name="stype" id="stackType">${[['daily','Every day'],['days','Certain days'],['every','Every few days'],['asneeded','As needed']].map(([v,l])=>`<option value="${v}"${s.type===v?' selected':''}>${l}</option>`).join('')}</select></label>
     </div>
+    ${s.type==='asneeded'?'':`<div class="stack" style="gap:6px"><span class="small"><b>When you take it</b> <span class="muted">${slotsOf(x).length?`${slotsOf(x).length}× a day, one dose each`:'pick one or more, so timing can be checked'}</span></span>
+      <div class="seg sslotpick" role="group" aria-label="When you take it">${SLOTS.map(([k,n])=>`<button type="button" data-sslot="${k}" aria-pressed="${slotsOf(x).includes(k)}">${n}</button>`).join('')}</div>
+      <label class="field" style="max-width:260px">Food<select name="food"><option value=""${!x.food?' selected':''}>Follow the slot</option><option value="with"${x.food==='with'?' selected':''}>Always with food</option><option value="without"${x.food==='without'?' selected':''}>Always on an empty stomach</option></select></label></div>`}
     <datalist id="stackUnits">${STACK_UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>
     ${s.type==='days'?`<div class="row sdays" role="group" aria-label="Days">${WEEKDAYS.map((w,i)=>`<label class="small"><input type="checkbox" name="sday" value="${i}"${(s.days||[]).includes(i)?' checked':''}> ${w}</label>`).join('')}</div>`:''}
     ${s.type==='every'?`<label class="field" style="max-width:180px">Every how many days<input name="every" type="number" inputmode="numeric" min="2" max="60" value="${s.every||2}"></label>`:''}
@@ -3471,7 +3607,7 @@ function readStackForm(){
   const f=document.getElementById('stackForm'); if(!f||!sheet||!sheet.draft) return;
   const x=sheet.draft, v=n=>f.elements[n]?f.elements[n].value:undefined;
   x.name=String(v('name')||'').trim(); x.brand=String(v('brand')||'').trim(); x.amt=num(v('amt')); x.unit=String(v('unit')||'').trim();
-  x.times=+v('times')||1; x.notes=String(v('notes')||'').trim(); x.start=v('start')||''; x.stop=v('stop')||''; if(f.elements.from) x.from=v('from')||''; if(f.elements.scope) x.scope=(f.querySelector('[name=scope]:checked')||{}).value||'all';
+  x.times=slotsOf(x).length||+v('times')||+x.times||1; if(f.elements.food) x.food=v('food')||''; x.notes=String(v('notes')||'').trim(); x.start=v('start')||''; x.stop=v('stop')||''; if(f.elements.from) x.from=v('from')||''; if(f.elements.scope) x.scope=(f.querySelector('[name=scope]:checked')||{}).value||'all';
   if(f.elements.from&&document.activeElement===f.elements.from) x.scope='from';
   x.sched={...x.sched,type:v('stype')||'daily'};
   if(f.elements.sday) x.sched.days=[...f.querySelectorAll('[name=sday]:checked')].map(c=>+c.value);
@@ -3488,7 +3624,8 @@ function saveStackItem(){
   const old=x.id&&stackById(x.id), chain=old?stackChain(old):[];
   const rec={...(old||{}),id:old?old.id:'s'+uid6(),kind:x.kind==='med'?'med':'supp',name:x.name,brand:x.brand,amt:x.amt>0?x.amt:null,unit:x.unit,
     times:dosesDue(x),sched:{type:x.sched.type,...(x.sched.type==='days'?{days:x.sched.days}:{}),...(x.sched.type==='every'?{every:x.sched.every}:{})},
-    start:x.start||todayKey(),stop:x.stop||'',notes:x.notes,nut:x.nut.filter(r=>NUT[r.k]&&r.v>0).map(({k,v,u})=>({k,v,u})),...(x.preset?{preset:x.preset}:{})};
+    start:x.start||todayKey(),stop:x.stop||'',notes:x.notes,...(slotsOf(x).length?{slots:slotsOf(x)}:{}),food:x.food||'',nut:x.nut.filter(r=>NUT[r.k]&&r.v>0).map(({k,v,u})=>({k,v,u})),...(x.preset?{preset:x.preset}:{})};
+  if(!slotsOf(x).length) delete rec.slots;
   // A changed dose or schedule from a later date keeps the old version for the days before it
   const doseKey=r=>JSON.stringify([r.amt,r.unit,r.times,r.sched,r.nut]);
   if(old&&x.scope==='from'&&x.from&&x.from>old.start&&doseKey(old)!==doseKey(rec)&&(!old.stop||x.from<=old.stop)){
@@ -3612,7 +3749,8 @@ function viewNutrients(){
   const low=by('low'), high=by('high'), over=by('over');
   return `<div class="stack">
     <div class="row" style="justify-content:space-between"><h2>Nutrients</h2>
-      <div class="seg" role="group" aria-label="Count"><button data-nutsrc="all" aria-pressed="${!foodOnly}">Food + stack</button><button data-nutsrc="food" aria-pressed="${foodOnly}">Food only</button></div></div>
+      <div class="row" style="gap:8px"><button class="btn sm" data-act="aiSnap" title="Copy a summary of your targets, intake, nutrients and stack to paste into an AI chat">Copy for AI</button>
+      <div class="seg" role="group" aria-label="Count"><button data-nutsrc="all" aria-pressed="${!foodOnly}">Food + stack</button><button data-nutsrc="food" aria-pressed="${foodOnly}">Food only</button></div></div></div>
     ${logged?`<section class="banner nsum"><p>${low.length?`<b>Likely low:</b> ${esc(andList(low))}. `:''}${high.length?`<b>Over the upper limit:</b> ${esc(andList(high))}. `:''}${over.length?`<b>Over your limit:</b> ${esc(andList(over))}. `:''}${!low.length&&!high.length&&!over.length?'<b>Nothing stands out.</b> ':''}
       <span class="muted">Averages of the ${logged} day${logged===1?'':'s'} you logged in the last 30, against ${state.settings.micros.some(c=>c.v>0)?'your own targets where set and ':''}FDA Daily Values. Today counts from tomorrow. Tap a nutrient for its trend and foods that help.</span></p></section>
       <div class="ncards">${all.filter(s=>s.st!=='none').map(s=>nutriCard(s,rows,foodOnly)).join('')}</div>
@@ -3620,6 +3758,55 @@ function viewNutrients(){
     :`<p class="empty">Log a few days of food to see how your vitamins and minerals add up.</p>`}
     ${healthNote()}
   </div>`;
+}
+/* ---------------- Snapshot for an AI ---------------- */
+// One Markdown summary of where things stand, to paste into a chat with an AI (or a dietitian) for help fine-tuning:
+// profile and goal, targets against the 7- and 30-day averages, every nutrient with its status and data coverage, the
+// stack with its slots and timing flags, and the foods that bring the most calories. No names, emails or ids.
+function aiSnapshot(){
+  const today=todayKey(), M=model(), u=wUnit(), p=state.settings.profile, g=state.settings.goal, t=targetsFor(today), L=[];
+  const days=M.days.filter(r=>r.date<today&&r.intake), avg=(rs,k)=>rs.length?rs.reduce((a,r)=>a+(r.intake[k]||0),0)/rs.length:null;
+  const inLast=n=>days.filter(r=>r.date>=addDays(today,-n));
+  const d7=inLast(7), d30=inLast(30), ago=M.byDate[addDays(today,-28)];
+  L.push(`# My nutrition snapshot, ${today}`,'',
+    'I track food, weight and supplements in an app. Please act as a knowledgeable nutrition coach: using the data below, suggest specific, practical changes to what and how much I eat, and to my supplements and their timing, to hit my targets and goal. Point out anything that looks off or any data that seems unreliable, and ask me questions if something is unclear. (I understand this is general information, and I check medications with my doctor or pharmacist.)','');
+  L.push('## Me');
+  const age=p.birthYear?new Date().getFullYear()-p.birthYear:null;
+  L.push(`- ${[p.sex?(p.sex==='m'||p.sex==='male'?'Male':p.sex==='f'||p.sex==='female'?'Female':p.sex):'',age?`about ${age} years old`:'',p.heightCm?`${Math.round(p.heightCm)} cm tall`:''].filter(Boolean).join(', ')||'Profile not filled in'}`);
+  if(M.trendNow!=null) L.push(`- Weight trend now: ${fmtW(M.trendNow)} ${u}${ago&&ago.trend!=null?` (${(toDisp(M.trendNow-ago.trend)/4>=0?'+':'')}${(toDisp(M.trendNow-ago.trend)/4).toFixed(2)} ${u}/week over the last 4 weeks)`:''}`);
+  const lastFat=[...M.days].reverse().find(r=>r.fatTrend!=null); if(lastFat) L.push(`- Body fat trend: ${lastFat.fatTrend.toFixed(1)}%`);
+  if(M.tdeeNow!=null) L.push(`- Estimated expenditure (from intake and weight change): ${fmt(M.tdeeNow)} kcal/day`);
+  if(g) L.push(`- Goal: ${g.targetKg?`${fmtW(g.targetKg)} ${u}`:'no target weight'}${g.ratePct?` at ${g.ratePct>0?'+':''}${g.ratePct}% of body weight per week`:''}${g.startDate?`, started ${g.startDate}`:''}`);
+  L.push('','## Daily targets vs what I ate','',`Averages over logged days: ${d7.length} of the last 7, ${d30.length} of the last 30 (today not counted).`,'',
+    '| | Target | Last 7 days | Last 30 days |','|---|---|---|---|');
+  for(const m of METRICS) L.push(`| ${m.n} | ${t[m.k]!=null?`${fmt(t[m.k])} ${m.u}${m.kind==='ceiling'?' max':m.kind==='floor'?' min':''}`:'–'} | ${d7.length?`${fmt(avg(d7,m.k))} ${m.u}`:'–'} | ${d30.length?`${fmt(avg(d30,m.k))} ${m.u}`:'–'} |`);
+  const rows=nutriRows(), stats=nutriKeys().filter(k=>!isMetric(k)).map(k=>nutriStats(k,rows,false)).filter(x=>x.st!=='none');
+  if(stats.length){
+    L.push('','## Vitamins and minerals (30-day average, food + supplements)','','"Coverage" is the share of my logged calories whose food data reports that nutrient; under 60% means the average is probably an undercount.','',
+      '| Nutrient | Per day | Target | % | From supplements | Coverage | Status |','|---|---|---|---|---|---|---|');
+    for(const x of stats) L.push(`| ${NUT[x.k].n} | ${x.a30==null?'–':fmtNut(x.a30)+' '+NUT[x.k].u} | ${x.t.v?fmtNut(x.t.v)+' '+NUT[x.k].u+(x.t.kind==='ceiling'?' max':''):'–'} | ${pctText(x.p30)} | ${x.supp30>0?fmtNut(x.supp30)+' '+NUT[x.k].u:'–'} | ${Math.round(100*x.cover)}% | ${NUTRI_PILL[x.st][1]}${x.ul&&x.ul14>x.ul?` (upper limit ${fmtNut(x.ul)} ${NUT[x.k].u})`:''} |`);
+    const none=nutriKeys().filter(k=>!isMetric(k)&&!stats.some(x=>x.k===k)); if(none.length) L.push('',`Not reported by my food data: ${andList(none.map(k=>NUT[k].n))}.`);
+  }
+  const live=state.stack.filter(x=>stackActive(x,today)).sort((a,b)=>a.name.localeCompare(b.name));
+  if(live.length){
+    L.push('','## Supplements and medications I take','');
+    for(const x of live){const nut=(x.nut||[]).filter(v=>doseNut(v)>0);
+      L.push(`- **${x.name}**${x.kind==='med'?' (medication)':''}${x.brand?`, ${x.brand}`:''}: ${doseText(x)}, ${schedText(x).toLowerCase()}${slotsOf(x).length?'':', time of day not set'}${x.food?`, ${x.food==='with'?'with food':'on an empty stomach'}`:''}${nut.length?`. Each dose: ${nut.map(v=>`${NUT[v.k].n} ${fmtQty(+v.v)} ${v.u||NUT[v.k].u}`).join(', ')}`:''}${x.notes?`. Note: ${x.notes}`:''}`)}
+    const st=state.settings.stackSlotTimes; L.push('',`Times of day: morning ${st.am} (${slotFood('am')==='with'?'with breakfast':'before breakfast'}), lunch ${st.noon}, evening ${st.pm} (dinner), bed ${st.bed}.`);
+    const cs=INFO.ready?stackChecks(today):[];
+    if(cs.length){L.push('','Timing and combination flags the app raised:'); for(const c of cs) L.push(`- ${c.r.title}: ${c.where}.${c.ack?` I acknowledged this${c.ack.note?`: ${c.ack.note}`:''}.`:''}`)}
+  }
+  const ft=new Map(); for(const e of state.entries){if(e.date<addDays(today,-30)||e.date>=today) continue; const k=(e.name||'').trim(); if(!k) continue;
+    const f=ft.get(k)||{n:k,kcal:0,protein:0,days:new Set()}; f.kcal+=+e.kcal||0; f.protein+=+e.protein||0; f.days.add(e.date); ft.set(k,f)}
+  const top=[...ft.values()].sort((a,b)=>b.kcal-a.kcal).slice(0,15);
+  if(top.length){L.push('','## Foods bringing the most calories (last 30 days)','','| Food | Days eaten | kcal per day eaten | Protein per day eaten |','|---|---|---|---|');
+    for(const f of top) L.push(`| ${f.n.replace(/\|/g,'/')} | ${f.days.size} | ${fmt(f.kcal/f.days.size)} | ${fmt(f.protein/f.days.size)} g |`)}
+  return L.join('\n');
+}
+async function copyAiSnapshot(){
+  const txt=aiSnapshot();
+  try{await navigator.clipboard.writeText(txt); toast('Snapshot copied. Paste it into your AI chat.')}
+  catch(_){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/markdown'}));a.download='nutrition-snapshot-'+todayKey()+'.md';document.body.appendChild(a);a.click();a.remove();toast('Snapshot downloaded')}catch(__){toast('Couldn\u2019t copy the snapshot')}}
 }
 // Your usual foods and recipes ranked by how much of the nutrient their usual portion brings
 function nutriFoods(k,n=4){
@@ -4708,6 +4895,11 @@ document.addEventListener('click',async e=>{
   if(d.act==='stackAdd'){openSheet({type:'stackItem',draft:newStackDraft()});return}
   if(d.stackedit){const x=stackById(d.stackedit); if(!x) return; const chain=stackChain(x), cs=chain.length?chain[0].start:x.start;
     openSheet({type:'stackItem',draft:{...newStackDraft(x.kind),...JSON.parse(JSON.stringify(x)),start:cs,chainStart:cs,chain,scope:'all',sched:{...newStackDraft().sched,...(x.sched||{})},nut:(x.nut||[]).map(r=>({...r}))}}); return}
+  if(d.act==='aiSnap'){copyAiSnapshot(); return}
+  if(d.stacksort){stackSort=d.stacksort; try{localStorage.setItem('nh.stackSort',stackSort)}catch(_){} render(); return}
+  if(d.sslot&&sheet&&sheet.draft){readStackForm(); const x=sheet.draft, sl=slotsOf(x); x.slots=sl.includes(d.sslot)?sl.filter(k=>k!==d.sslot):[...sl,d.sslot]; if(x.slots.length) x.times=x.slots.length; renderSheet(); return}
+  if(d.sack){const acks=state.settings.stackAcks; if(d.undo){delete acks[d.sack]; touchSettings(); render(); toast('Back on the list'); return}
+    acks[d.sack]={at:todayKey(),note:''}; touchSettings(); render(); toast('Acknowledged. It stays quiet unless the plan behind it changes.'); return}
   if(d.skind&&sheet&&sheet.draft){readStackForm(); const x=sheet.draft; if(x.unit===newStackDraft(x.kind).unit) x.unit=newStackDraft(d.skind).unit; x.kind=d.skind; renderSheet(); return}
   if(d.act==='snutAdd'&&sheet&&sheet.draft){readStackForm(); const used=new Set(sheet.draft.nut.map(r=>r.k)), k=['vitD','magnesium','vitB12','iron','calcium','zinc','vitC','folate'].find(x=>!used.has(x))||'vitA';
     sheet.draft.nut.push({k,v:null,u:NUT[k].u}); renderSheet(); const el=document.querySelector(`[name="nv${sheet.draft.nut.length-1}"]`); if(el) el.focus(); return}
@@ -4867,6 +5059,9 @@ document.addEventListener('change',async e=>{
   if(t.id==='stackPreset'&&sheet&&sheet.draft){if(t.value){applyPreset(t.value); renderSheet()} return}
   if((t.id==='stackType'||t.dataset.snutk!=null)&&sheet&&sheet.draft){readStackForm(); renderSheet(); return}
   if(t.id==='stackChips'){state.settings.stackChips=t.checked; touchSettings(); return}
+  if(t.id==='stackBreakfast'){state.settings.stackBreakfast=t.checked; touchSettings(); render(); return}
+  if(t.dataset&&t.dataset.slottime){if(hm(t.value)!=null){state.settings.stackSlotTimes[t.dataset.slottime]=t.value; touchSettings(); render()} return}
+  if(t.dataset&&t.dataset.sacknote){const a=state.settings.stackAcks[t.dataset.sacknote]; if(a){a.note=t.value.trim().slice(0,200); touchSettings()} return}
   if(t.id==='addDay'&&t.value){day=t.value; adderWhenChanged(); return}
   if(t.id==='addTime'){addTime=t.value||null; const w=document.getElementById('adderWhen'); if(w&&!w.querySelector('[data-act="addNow"]')&&addTime) w.insertAdjacentHTML('beforeend','<button class="btn nav-btn" type="button" data-act="addNow" aria-label="Back to now" title="Back to now">↺</button>'); return}
   if(t.id==='rangeFrom'||t.id==='rangeTo'){rangeDates[t.id==='rangeFrom'?'from':'to']=t.value; try{sessionStorage.setItem('nh.rangeDates',JSON.stringify(rangeDates))}catch(_){} render(); return}
