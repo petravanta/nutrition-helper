@@ -1,6 +1,6 @@
 // Keeps the app opening without a connection. The page itself is fetched
 // network-first, so a new version shows up as soon as the phone is online.
-const CACHE='nh-v64';
+const CACHE='nh-v65';
 const SHELL=['./','manifest.webmanifest','data/nutrients.json','data/med-interactions.json','data/supplements.json','data/stack-rules.json','icons/icon-192.png','icons/icon-512.png'];
 
 self.addEventListener('install',e=>{

@@ -523,6 +523,11 @@ details summary{cursor:pointer}
 .ncard .meter{height:6px}.st-low .meter i,.st-high .meter i{background:var(--danger)}.st-under .meter i,.st-over .meter i{background:var(--warn)}.st-ok .meter i{background:var(--ok)}
 .ncard .meter.ceil i{background:var(--c-b,var(--accent))}.st-over .meter.ceil i{background:var(--warn)}
 .nline{margin:0}
+.nother{display:flex;flex-direction:column;gap:8px}.nother h3{margin:6px 0 0}.nother p{margin:0}
+.nolist,.noextra{max-width:600px}.noextra p{margin-top:6px}
+.nolist{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px 12px;align-items:center;font-variant-numeric:tabular-nums}
+.nolist b{font-weight:500;text-align:right}.nolist .nname{font-weight:500;font-size:14px}.nolist .nspark{height:22px;width:90px}
+.noextra summary{cursor:pointer}.noextra .nbd{margin-top:6px;font-size:13px}
 @media (max-width:640px){
   .ncards{gap:6px}.ncard{padding:8px 10px;gap:4px}
   .ncard .meter{display:none}
@@ -3667,6 +3672,9 @@ function applyPreset(id){
 // logged mostly says how much of it there was: an unknown counts as nothing, so patchy data would look like a shortfall.
 const NUTRI_DAYS=90, NUTRI_MIN_DAYS=7, NUTRI_LOW=0.7, NUTRI_UNDER=0.9, NUTRI_COVER=0.6;
 const nutriKeys=()=>NUTRIENTS.map(x=>x.k).filter(k=>REC[k]||state.settings.micros.some(c=>c.k===k&&c.v>0));
+// Everything else in the catalog beyond the five metrics (omega-3s, fat and sugar types, alcohol, water...): no target,
+// just tracked, in Nutrients' "Other nutrients" list
+const nutriOtherKeys=()=>{const main=new Set(nutriKeys()); return NUTRIENTS.map(x=>x.k).filter(k=>!isMetric(k)&&!main.has(k))};
 function nutriTarget(k){
   const c=state.settings.micros.find(x=>x.k===k), kind=c?c.kind:MICRO_CEILING.has(k)?'ceiling':'floor';
   return {v:c?microLimit(c):REC[k]||null,kind,own:!!(c&&c.v>0)};
@@ -3675,7 +3683,7 @@ function nutriTarget(k){
 function nutriRows(){
   if(NUTRI&&NUTRI.at===todayKey()) return NUTRI.rows;
   const today=todayKey(), days=[]; for(let i=NUTRI_DAYS;i>=1;i--) days.push(addDays(today,-i));
-  const set=new Set(days), ents=new Map(), doses=new Map(), skips=skipDays(), foods=new Map(state.foods.map(f=>[f.id,f])), keys=nutriKeys();
+  const set=new Set(days), ents=new Map(), doses=new Map(), skips=skipDays(), foods=new Map(state.foods.map(f=>[f.id,f])), keys=[...nutriKeys(),...nutriOtherKeys()], extra={};
   const push=(m,k,v)=>{const a=m.get(k); a?a.push(v):m.set(k,[v])};
   for(const e of state.entries) if(set.has(e.date)) push(ents,e.date,e);
   for(const r of state.doses) if(set.has(r.date)) doses.set(r.item+'|'+r.date,r);
@@ -3685,13 +3693,22 @@ function nutriRows(){
       const kc=Math.max(0,Number(e.kcal)||0), f=e.foodId&&foods.get(e.foodId); kcal+=kc;
       for(const k of keys){const v=entryNutNow(e,k,f); if(v) food[k]=(food[k]||0)+v;
         if(v||(e.more&&k in e.more)||(f&&f.per100&&k in f.per100)) known[k]=(known[k]||0)+kc}
+      if(f&&f.per100&&e.amt>0) for(const k in f.per100){const x=nutriExtraKey(k,f,extra); if(!x) continue;
+        const v=convertMass(+f.per100[k]*e.amt/100,f.nmeta[k].u,extra[x].u); if(v>0) food[x]=(food[x]||0)+v; known[x]=(known[x]||0)+kc}
     }
     for(const x of state.stack){const n=takenOn(x,doses.get(x.id+'|'+d),d); if(!(n>0)) continue; for(const v of x.nut||[]){const a=doseNut(v); if(a) supp[v.k]=(supp[v.k]||0)+a*n}}
     return {d,logged:es.length>0&&!skips.has(d),food,supp,known,kcal,es};
   });
-  NUTRI={at:today,rows};
+  NUTRI={at:today,rows,extra};
   return rows;
 }
+// Nutrients a food source reports beyond the catalog (USDA's lycopene or theobromine, say), kept on the food as
+// 'fdc:<id>', 'off:<name>' or 'mf:<name>'. The same name from different sources is one row; only g, mg and µg amounts count.
+function nutriExtraKey(k,f,extra){
+  const m=f.nmeta&&f.nmeta[k]; if(NUT[k]||!m||!m.n||!(normUnit(m.u) in MASS_IN_G)) return null;
+  const x='x:'+m.n.trim().toLowerCase(); if(!extra[x]) extra[x]={n:m.n.trim(),u:normUnit(m.u)}; return x;
+}
+const nutriExtras=()=>{nutriRows(); return NUTRI.extra||{}};
 // An entry keeps the nutrients its food had when logged. One it has none of picks up what the food says now, so adding a
 // nutrient to a food (caffeine to your coffee, say) fills in the days you already logged it.
 function entryNutNow(e,k,f){const v=entryNut(e,k); if(v||isMetric(k)||(e.more&&k in e.more)) return v;
@@ -3710,7 +3727,8 @@ function nutriStats(k,rows=nutriRows(),foodOnly=nutriFoodOnly()){
   const suppMost=s.supp30>0&&t.v>0&&s.supp30>=0.5*t.v&&!foodOnly;
   if(ul&&s.ul14!=null&&s.ul14>ul) s.st='high';
   else if(s.n30&&s.cover===0&&!(s.supp30>0)) s.st='none';
-  else if(s.n14<NUTRI_MIN_DAYS||!t.v) s.st='few';
+  else if(!t.v) s.st='track';
+  else if(s.n14<NUTRI_MIN_DAYS) s.st='few';
   else if(t.kind==='ceiling') s.st=s.p14>1?'over':s.cover<NUTRI_COVER&&s.p14<0.5?'patchy':'ok';
   else if(s.cover<NUTRI_COVER&&!suppMost&&s.p14<NUTRI_UNDER) s.st='patchy';
   else if(w1.length>=3&&w2.length>=3&&pct(s.aw1)<NUTRI_LOW&&pct(s.aw2)<NUTRI_LOW) s.st='low';
@@ -3718,7 +3736,7 @@ function nutriStats(k,rows=nutriRows(),foodOnly=nutriFoodOnly()){
   else s.st='ok';
   return s;
 }
-const NUTRI_ORDER={low:0,high:1,over:2,under:3,patchy:4,ack:5,ok:6,few:7,none:8};
+const NUTRI_ORDER={low:0,high:1,over:2,under:3,patchy:4,ack:5,ok:6,few:7,track:8,none:9};
 // Acknowledging: a flagged nutrient you've judged fine goes quiet until it gets materially worse than when you
 // acknowledged it (NUTRI_ACK_WORSE further from target on the 2-week average), or crosses a safe upper limit.
 const NUTRI_FLAGS=new Set(['low','high','over','under','patchy']), NUTRI_ACK_WORSE=0.15;
@@ -3740,7 +3758,7 @@ function nutriWhy(s){
 }
 const nutriSrcOpen=new Set(), nutriSrcWin={};
 const NUTRI_PILL={low:['bad','Likely low'],high:['bad','Over upper limit'],over:['warn','Over your limit'],under:['warn','A bit under'],
-  patchy:['','Patchy data'],ack:['','Acknowledged'],ok:['ok','On track'],few:['','Too few days'],none:['','No data']};
+  patchy:['','Patchy data'],ack:['','Acknowledged'],ok:['ok','On track'],few:['','Too few days'],track:['','Tracked'],none:['','No data']};
 const pctText=p=>p==null?'–':`${Math.round(100*p)}%`;
 function nutriSpark(k,rows,t,foodOnly){
   const r=rows.slice(-30), W=120, H=30, vals=r.map(x=>x.logged?(x.food[k]||0)+(foodOnly?0:(x.supp[k]||0)):null);
@@ -3800,10 +3818,35 @@ function viewNutrients(){
     ${logged?`<section class="banner nsum"><p>${low.length?`<b>Likely low:</b> ${esc(andList(low))}. `:''}${high.length?`<b>Over the upper limit:</b> ${esc(andList(high))}. `:''}${over.length?`<b>Over your limit:</b> ${esc(andList(over))}. `:''}${!low.length&&!high.length&&!over.length?'<b>Nothing stands out.</b> ':''}${acked?`<span class="muted">${acked} acknowledged.</span> `:''}
       <span class="muted">Averages of the ${logged} day${logged===1?'':'s'} you logged in the last 30, against ${state.settings.micros.some(c=>c.v>0)?'your own targets where set and ':''}FDA Daily Values. Today counts from tomorrow. Tap a nutrient for its trend and foods that help.</span></p></section>
       <div class="ncards">${all.filter(s=>s.st!=='none').map(s=>nutriCard(s,rows,foodOnly)).join('')}</div>
-      ${by('none').length?`<p class="small muted"><b>Not reported by the foods you log:</b> ${esc(andList(by('none')))}. Foods from USDA usually list these; many labels and quick adds don’t.</p>`:''}`
+      ${by('none').length?`<p class="small muted"><b>Not reported by the foods you log:</b> ${esc(andList(by('none')))}. Foods from USDA usually list these; many labels and quick adds don’t.</p>`:''}
+      ${nutriOtherHtml(rows,foodOnly)}`
     :`<p class="empty">Log a few days of food to see how your vitamins and minerals add up.</p>`}
     ${healthNote()}
   </div>`;
+}
+// Nutrients with no target, beyond the macros, vitamins and minerals: catalog ones (tap for the trend and sources), the
+// extras food sources report, and supplements in the stack that don't list a nutrient amount (creatine, say)
+const fmtSmall=v=>v>0&&v<1?fmt(v,v<0.1?3:2):fmtNut(v);
+function nutriOther(rows,foodOnly){
+  const days=rows.slice(-30).filter(r=>r.logged), n=days.length, ex=nutriExtras();
+  const cat=nutriOtherKeys().map(k=>nutriStats(k,rows,foodOnly)).filter(s=>s.st!=='none'&&s.a30>0);
+  const extra=Object.entries(ex).map(([x,m])=>({x,...m,a30:n?days.reduce((t,r)=>t+(r.food[x]||0),0)/n:0,nd:days.filter(r=>r.food[x]>0).length}))
+    .filter(e=>e.a30>0).sort((a,b)=>b.nd-a.nd||a.n.localeCompare(b.n));
+  const today=todayKey(), plain=state.stack.filter(x=>x.kind!=='med'&&stackActive(x,today)&&!(x.nut||[]).some(v=>doseNut(v)>0));
+  return {cat,extra,plain,n};
+}
+function nutriOtherHtml(rows,foodOnly){
+  const {cat,extra,plain}=nutriOther(rows,foodOnly); if(!cat.length&&!extra.length&&!plain.length) return '';
+  return `<section class="nother"><h3>Other nutrients</h3>
+    <p class="small muted">No targets here, just what you've been getting: daily averages over your logged days in the last 30${foodOnly?', food only':', food and stack'}.</p>
+    ${cat.length?`<div class="nolist">${cat.map(s=>{const x=NUT[s.k]; return `<button class="nname" data-nutopen="${s.k}">${esc(x.n)}</button>
+      <b>${fmtSmall(s.a30)} ${x.u}</b><span class="small muted">${s.supp30>0&&!foodOnly?`💊 ${fmtSmall(s.supp30)} ${x.u}`:''}</span>${nutriSpark(s.k,rows,null,foodOnly)}`}).join('')}</div>`:''}
+    ${extra.length?`<details class="noextra"><summary class="small">More from your food data (${extra.length})</summary>
+      <div class="nbd"><span class="small muted">Nutrient</span><span class="small muted">Avg/day</span><span class="small muted">Days</span>
+      ${extra.map(e=>`<span class="nbn">${esc(e.n)}</span><b>${fmtSmall(e.a30)} ${esc(e.u)}</b><span class="small muted">${e.nd}d</span>`).join('')}</div>
+      <p class="small muted">Only foods from USDA, Open Food Facts or MacroFactor that list these count, so most are undercounts.</p></details>`:''}
+    ${plain.length?`<p class="small"><b>💊 In your stack:</b> ${esc(andList(plain.map(x=>`${x.name} (${doseText(x)}, ${schedText(x).toLowerCase()})`)))}. Add what a dose contains in Stack to count it here.</p>`:''}
+  </section>`;
 }
 /* ---------------- Snapshot for an AI ---------------- */
 // One Markdown summary of where things stand, to paste into a chat with an AI (or a dietitian) for help fine-tuning:
@@ -3832,6 +3875,12 @@ function aiSnapshot(){
       '| Nutrient | Per day | Target | % | From supplements | Coverage | Status |','|---|---|---|---|---|---|---|');
     for(const x of stats) L.push(`| ${NUT[x.k].n} | ${x.a30==null?'–':fmtNut(x.a30)+' '+NUT[x.k].u} | ${x.t.v?fmtNut(x.t.v)+' '+NUT[x.k].u+(x.t.kind==='ceiling'?' max':''):'–'} | ${pctText(x.p30)} | ${x.supp30>0?fmtNut(x.supp30)+' '+NUT[x.k].u:'–'} | ${Math.round(100*x.cover)}% | ${NUTRI_PILL[x.st][1]}${x.ul&&x.ul14>x.ul?` (upper limit ${fmtNut(x.ul)} ${NUT[x.k].u})`:''} |`);
     const none=nutriKeys().filter(k=>!isMetric(k)&&!stats.some(x=>x.k===k)); if(none.length) L.push('',`Not reported by my food data: ${andList(none.map(k=>NUT[k].n))}.`);
+  }
+  const oth=nutriOther(rows,false);
+  if(oth.cat.length||oth.extra.length){
+    L.push('','## Other nutrients, no target (30-day average, food + supplements)','','| Nutrient | Per day | From supplements | Coverage |','|---|---|---|---|');
+    for(const x of oth.cat) L.push(`| ${NUT[x.k].n} | ${fmtSmall(x.a30)} ${NUT[x.k].u} | ${x.supp30>0?fmtSmall(x.supp30)+' '+NUT[x.k].u:'–'} | ${Math.round(100*x.cover)}% |`);
+    for(const e of oth.extra.slice(0,25)) L.push(`| ${e.n.replace(/\|/g,'/')} | ${fmtSmall(e.a30)} ${e.u} | – | only some foods list it (${e.nd} days) |`);
   }
   const live=state.stack.filter(x=>stackActive(x,today)).sort((a,b)=>a.name.localeCompare(b.name));
   if(live.length){
